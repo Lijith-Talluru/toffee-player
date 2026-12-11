@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <g id="Root">
+    <!-- Ground contact shadow -->
+    <ellipse id="GroundShadow" cx="200" cy="342" rx="92" ry="14" fill="#111111" fill-opacity="0.10" />
+
+    <!-- Tail (pivot at base: x=268, y=286) -->
+    <g id="Tail">
+      <path id="TailFur" d="M262,286 C296,274 322,248 312,222 C304,202 280,214 276,238 C272,256 266,268 254,274 Z"
+            fill="#DFC5A4" stroke="#261D17" stroke-width="3" stroke-linejoin="round" />
+      <path id="TailTip" d="M306,220 C314,226 316,240 308,252 C298,246 296,230 306,220 Z"
+            fill="#9D7250" />
+    </g>
+
+    <!-- Back Paws -->
+    <g id="BackPaws">
+      <g id="BackPaw_L">
+        <ellipse cx="144" cy="322" rx="22" ry="15" fill="#F6EDE0" stroke="#261D17" stroke-width="3" />
+        <path d="M134,322 L134,331 M144,323 L144,332 M154,322 L154,331" stroke="#261D17" stroke-width="2" stroke-linecap="round" />
+      </g>
+      <g id="BackPaw_R">
+        <ellipse cx="256" cy="322" rx="22" ry="15" fill="#F6EDE0" stroke="#261D17" stroke-width="3" />
+        <path d="M246,322 L246,331 M256,323 L256,332 M266,322 L266,331" stroke="#261D17" stroke-width="2" stroke-linecap="round" />
+      </g>
+    </g>
+
+    <!-- Body (pivot at center/pelvis: x=200, y=285) -->
+    <g id="Body">
+      <path id="TorsoOuter" d="M138,248 C132,276 138,324 166,330 L234,330 C262,324 268,276 262,248 C256,224 232,216 200,216 C168,216 144,224 138,248 Z"
+            fill="#DFC5A4" stroke="#261D17" stroke-width="3.2" stroke-linejoin="round" />
+      <path id="ChestFluff" d="M166,228 C164,254 172,286 200,290 C228,286 236,254 234,228 C222,236 178,236 166,228 Z"
+            fill="#F6EDE0" />
+      <path id="BackPatch" d="M226,238 C246,244 256,266 254,292 C240,286 228,266 226,238 Z"
+            fill="#9D7250" fill-opacity="0.72" />
+    </g>
+
+    <!-- Front Paws -->
+    <g id="FrontPaws">
+      <g id="FrontPaw_L">
+        <path d="M158,276 C148,296 148,324 162,332 C176,338 188,326 186,304 C184,288 178,276 168,272 Z"
+              fill="#F6EDE0" stroke="#261D17" stroke-width="3" stroke-linejoin="round" />
+        <path d="M158,323 L160,331 M168,324 L168,333 M177,322 L176,330" stroke="#261D17" stroke-width="2" stroke-linecap="round" />
+      </g>
+      <g id="FrontPaw_R">
+        <path d="M242,276 C252,296 252,324 238,332 C224,338 212,326 214,304 C216,288 222,276 232,272 Z"
+              fill="#F6EDE0" stroke="#261D17" stroke-width="3" stroke-linejoin="round" />
+        <path d="M223,322 L224,330 M232,324 L232,333 M242,323 L240,331" stroke="#261D17" stroke-width="2" stroke-linecap="round" />
+      </g>
+    </g>
+
+    <!-- Head Group (pivot at neck: x=200, y=224) -->
+    <g id="Head">
+      <!-- Left Ear (pivot: x=122, y=132) -->
+      <g id="Ear_L">
+        <path d="M126,128 C98,136 82,174 88,214 C92,232 108,236 120,224 C128,214 132,184 132,152 Z"
+              fill="#9D7250" stroke="#261D17" stroke-width="3.2" stroke-linejoin="round" />
+        <path d="M104,174 C96,192 94,212 102,222 C110,220 116,204 118,184 Z"
+              fill="#7D5A3E" />
+      </g>
+
+      <!-- Right Ear (pivot: x=278, y=132) -->
+      <g id="Ear_R">
+        <path d="M274,128 C302,136 318,174 312,214 C308,232 292,236 280,224 C272,214 268,184 268,152 Z"
+              fill="#9D7250" stroke="#261D17" stroke-width="3.2" stroke-linejoin="round" />
+        <path d="M296,174 C304,192 306,212 298,222 C290,220 284,204 282,184 Z"
+              fill="#7D5A3E" />
+      </g>
+
+      <!-- Main Head & Fluffy Cheeks -->
+      <g id="FaceBase">
+        <path id="HeadSilhouette"
+              d="M124,158 C122,114 156,88 200,88 C244,88 278,114 276,158 C286,184 274,218 242,228 C222,234 178,234 158,228 C126,218 114,184 124,158 Z"
+              fill="#F6EDE0" stroke="#261D17" stroke-width="3.2" stroke-linejoin="round" />
+
+        <!-- Signature Shih Tzu Brown Eye Patches -->
+        <path id="EyePatch_L"
+              d="M132,144 C138,120 164,112 184,128 C192,136 188,162 174,172 C156,184 128,170 132,144 Z"
+              fill="#C79F7B" />
+        <path id="EyePatch_R"
+              d="M268,144 C262,120 236,112 216,128 C208,136 212,162 226,172 C244,184 272,170 268,144 Z"
+              fill="#C79F7B" />
+
+        <!-- Cream Center Blaze & Fluffy Muzzle -->
+        <path id="MuzzleBlaze"
+              d="M192,110 C196,126 190,148 176,162 C156,170 148,194 166,212 C182,226 218,226 234,212 C252,194 244,170 224,162 C210,148 204,126 208,110 Z"
+              fill="#FAF5ED" />
+      </g>
+
+      <!-- Characteristic Shih Tzu Topknot Hairstyle & Cream Bow -->
+      <g id="TopKnotHair">
+        <path id="TopKnotTuft"
+              d="M180,96 C176,72 192,56 202,66 C206,54 222,60 220,76 C228,74 232,88 220,96 Z"
+              fill="#DFC5A4" stroke="#261D17" stroke-width="2.8" stroke-linejoin="round" />
+        <!-- 4-petal cream flower tie -->
+        <g id="HairBow" transform="translate(200,88)">
+          <circle cx="-6" cy="-4" r="5" fill="#F8F7F3" stroke="#261D17" stroke-width="2" />
+          <circle cx="6" cy="-4" r="5" fill="#F8F7F3" stroke="#261D17" stroke-width="2" />
+          <circle cx="-5" cy="5" r="5" fill="#F8F7F3" stroke="#261D17" stroke-width="2" />
+          <circle cx="5" cy="5" r="5" fill="#F8F7F3" stroke="#261D17" stroke-width="2" />
+          <circle cx="0" cy="0" r="3" fill="#9D7250" />
+        </g>
+      </g>
+
+      <!-- Eyebrows -->
+      <g id="Eyebrows">
+        <path id="Eyebrow_L" d="M150,132 Q164,126 176,133" fill="none" stroke="#5A3F2B" stroke-width="3" stroke-linecap="round" />
+        <path id="Eyebrow_R" d="M224,133 Q236,126 250,132" fill="none" stroke="#5A3F2B" stroke-width="3" stroke-linecap="round" />
+      </g>
+
+      <!-- Eyes (open pupils + sleepy/blink lid overlays) -->
+      <g id="Eyes">
+        <g id="Eye_L">
+          <circle id="EyeBall_L" cx="164" cy="154" r="9.5" fill="#261D17" />
+          <circle id="EyeHighlight_L" cx="161" cy="150" r="3" fill="#FFFFFF" />
+          <path id="EyeSleepyLid_L" d="M152,155 Q164,162 176,155" fill="none" stroke="#261D17" stroke-width="3.2" stroke-linecap="round" opacity="0" />
+        </g>
+        <g id="Eye_R">
+          <circle id="EyeBall_R" cx="236" cy="154" r="9.5" fill="#261D17" />
+          <circle id="EyeHighlight_R" cx="233" cy="150" r="3" fill="#FFFFFF" />
+          <path id="EyeSleepyLid_R" d="M224,155 Q236,162 248,155" fill="none" stroke="#261D17" stroke-width="3.2" stroke-linecap="round" opacity="0" />
+        </g>
+      </g>
+
+      <!-- Nose -->
+      <g id="Nose">
+        <ellipse cx="200" cy="176" rx="10" ry="7" fill="#261D17" />
+        <ellipse cx="197" cy="174" rx="3" ry="1.6" fill="#FFFFFF" fill-opacity="0.45" />
+      </g>
+
+      <!-- Mouth Shapes (toggle/morph between Neutral, Smile, Singing_Open in Rive) -->
+      <g id="Mouth">
+        <path id="Mouth_Neutral" d="M200,183 L200,190 M190,192 Q195,196 200,190 Q205,196 210,192"
+              fill="none" stroke="#261D17" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        <path id="Mouth_Smile" d="M188,189 Q200,202 212,189"
+              fill="none" stroke="#261D17" stroke-width="2.8" stroke-linecap="round" opacity="0" />
+        <ellipse id="Mouth_Singing_Open" cx="200" cy="195" rx="8" ry="10"
+                 fill="#5B332C" stroke="#261D17" stroke-width="2.6" opacity="0" />
+      </g>
+    </g>
+
+    <!-- Props: Headphones (toggle visibility in Listening state) -->
+    <g id="Headphones">
+      <path id="Headband"
+            d="M116,158 C114,96 154,66 200,66 C246,66 286,96 284,158"
+            fill="none" stroke="#EEECE5" stroke-width="11" stroke-linecap="round" />
+      <path id="HeadbandOutline"
+            d="M116,158 C114,96 154,66 200,66 C246,66 286,96 284,158"
+            fill="none" stroke="#261D17" stroke-width="2.6" stroke-linecap="round" />
+      <g id="EarCup_L">
+        <rect x="102" y="138" width="22" height="44" rx="11" fill="#EEECE5" stroke="#261D17" stroke-width="3" />
+        <rect x="116" y="142" width="10" height="36" rx="5" fill="#7D5A3E" />
+      </g>
+      <g id="EarCup_R">
+        <rect x="276" y="138" width="22" height="44" rx="11" fill="#EEECE5" stroke="#261D17" stroke-width="3" />
+        <rect x="274" y="142" width="10" height="36" rx="5" fill="#7D5A3E" />
+      </g>
+    </g>
+
+    <!-- Props: Handheld Microphone (toggle visibility in Singing state) -->
+    <g id="Microphone" opacity="0">
+      <rect x="234" y="238" width="10" height="46" rx="5" transform="rotate(-24 239 261)"
+            fill="#1A1A1A" stroke="#261D17" stroke-width="2.5" />
+      <circle cx="226" cy="232" r="14" fill="#999999" stroke="#261D17" stroke-width="2.8" />
+      <line x1="216" y1="226" x2="236" y2="238" stroke="#111111" stroke-width="2" />
+    </g>
+  </g>
+</svg>

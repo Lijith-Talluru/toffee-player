@@ -31,9 +31,17 @@ struct HomeView: View {
                         )
                         .padding(.horizontal, ToffeeTheme.Spacing.md)
                     } else if viewModel.isLoading && viewModel.recentlyAddedAlbums.isEmpty && viewModel.recentlyPlayed.isEmpty {
-                        ToffeeMascotView(style: .loading)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, ToffeeTheme.Spacing.xxl)
+                        VStack(spacing: ToffeeTheme.Spacing.sm) {
+                            ToffeeRiveMascotView(
+                                snapshot: viewModel.currentPlayback,
+                                preferredMode: preferences.mascotMode,
+                                context: .loading,
+                                size: 96,
+                                fallbackStyle: .loading
+                            )
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, ToffeeTheme.Spacing.xxl)
                     } else {
                         authenticatedShelves
                     }
@@ -71,8 +79,14 @@ struct HomeView: View {
     }
 
     private var brandHeader: some View {
-        HStack(spacing: ToffeeTheme.Spacing.sm) {
-            ToffeeMascotView(style: .badge(size: 32))
+        HStack(spacing: ToffeeTheme.Spacing.md) {
+            ToffeeRiveMascotView(
+                snapshot: viewModel.currentPlayback,
+                preferredMode: preferences.mascotMode,
+                context: .standard,
+                size: 46,
+                fallbackStyle: .badge(size: 46)
+            )
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("Toffee Player")
@@ -226,7 +240,13 @@ struct HomeView: View {
 
     private var emptyLibraryState: some View {
         VStack(spacing: ToffeeTheme.Spacing.md) {
-            ToffeeMascotView(style: .hero(size: 104))
+            ToffeeRiveMascotView(
+                snapshot: .empty,
+                preferredMode: preferences.mascotMode,
+                context: .emptyState,
+                size: 112,
+                fallbackStyle: .hero(size: 112, includeWordmark: false)
+            )
             Text("Your Shelf Is Quiet")
                 .font(ToffeeTypography.sectionTitle)
                 .foregroundStyle(ToffeeTheme.Colors.primaryText)

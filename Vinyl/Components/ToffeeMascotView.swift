@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Tasteful presentation of Toffee, the sleepy Shih Tzu mascot, used only in
-/// intentional brand moments (onboarding, empty states, loading, and About).
+/// Tasteful presentation of Toffee, the sleepy Shih Tzu mascot, used in
+/// intentional brand moments (onboarding, empty states, loading, Home header, and About).
 struct ToffeeMascotView: View {
     enum Style {
-        case hero(size: CGFloat = 128)
-        case badge(size: CGFloat = 40)
+        case hero(size: CGFloat = 128, includeWordmark: Bool = true)
+        case badge(size: CGFloat = 44)
         case loading
     }
 
@@ -14,17 +14,23 @@ struct ToffeeMascotView: View {
 
     var body: some View {
         switch style {
-        case .hero(let size):
-            logoImage(size: size)
+        case .hero(let size, let includeWordmark):
+            Image(includeWordmark ? "ToffeeLogo" : "ToffeeMascot")
+                .resizable()
+                .scaledToFill()
+                .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
                         .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
                 }
-                .shadow(color: .black.opacity(0.16), radius: 12, y: 5)
+                .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
 
         case .badge(let size):
-            logoImage(size: size)
+            Image("ToffeeMascot")
+                .resizable()
+                .scaledToFill()
+                .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
@@ -33,10 +39,13 @@ struct ToffeeMascotView: View {
 
         case .loading:
             VStack(spacing: ToffeeTheme.Spacing.md) {
-                logoImage(size: 84)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                Image("ToffeeMascot")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 96, height: 96)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
                     }
                     .scaleEffect(isBreathing ? 1.03 : 0.97)
@@ -49,19 +58,12 @@ struct ToffeeMascotView: View {
             }
         }
     }
-
-    private func logoImage(size: CGFloat) -> some View {
-        Image("ToffeeLogo")
-            .resizable()
-            .scaledToFill()
-            .frame(width: size, height: size)
-    }
 }
 
 #Preview {
     VStack(spacing: 24) {
         ToffeeMascotView(style: .hero(size: 132))
-        ToffeeMascotView(style: .badge(size: 40))
+        ToffeeMascotView(style: .badge(size: 44))
         ToffeeMascotView(style: .loading)
     }
     .padding()

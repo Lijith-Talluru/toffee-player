@@ -31,9 +31,9 @@ final class QueueAndPreferencesTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let prefs = UserPreferences(defaults: defaults)
-        XCTAssertEqual(prefs.appearanceMode, .dark)
+        XCTAssertEqual(prefs.appearanceMode, .light)
 
-        prefs.appearanceMode = .light
+        prefs.appearanceMode = .dark
         prefs.recordSearchQuery("Miles Davis")
         prefs.recordSearchQuery("Nils Frahm")
         prefs.recordSearchQuery("miles davis") // Deduplicates case-insensitively and moves to top

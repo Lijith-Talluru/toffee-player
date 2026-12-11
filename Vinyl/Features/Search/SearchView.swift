@@ -13,8 +13,13 @@ struct SearchView: View {
                 if viewModel.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     emptyAndHistoryView
                 } else if viewModel.isSearching && viewModel.results.isEmpty {
-                    ToffeeMascotView(style: .loading)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ToffeeRiveMascotView(
+                        snapshot: .empty,
+                        context: .loading,
+                        size: 96,
+                        fallbackStyle: .loading
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if viewModel.results.isEmpty {
                     noResultsPrompt
                 } else {
@@ -244,7 +249,12 @@ struct SearchView: View {
                 }
 
                 VStack(spacing: ToffeeTheme.Spacing.md) {
-                    ToffeeMascotView(style: .hero(size: 112))
+                    ToffeeRiveMascotView(
+                        snapshot: .empty,
+                        context: .emptyState,
+                        size: 112,
+                        fallbackStyle: .hero(size: 112, includeWordmark: false)
+                    )
                     Text("What Shall We Spin?")
                         .font(ToffeeTypography.sectionTitle)
                         .foregroundStyle(ToffeeTheme.Colors.primaryText)

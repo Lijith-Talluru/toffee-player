@@ -33,6 +33,12 @@ struct SettingsView: View {
                         }
                     }
 
+                    Picker("Toffee Mascot Mood", selection: $preferences.mascotMode) {
+                        ForEach(ToffeeMascotMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+
                     Toggle("Haptic Feedback", isOn: $preferences.hapticsEnabled)
                         .tint(ToffeeTheme.Colors.accent)
                 }

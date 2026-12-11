@@ -12,6 +12,11 @@ configs:
   DebugFullCapabilities: debug
   Release: release
 
+packages:
+  RiveRuntime:
+    url: https://github.com/rive-app/rive-ios
+    from: "6.24.0"
+
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -31,6 +36,7 @@ targets:
       - path: Vinyl
         excludes:
           - "**/*.md"
+          - "**/.gitkeep"
       - path: Shared
     settings:
       base:
@@ -54,6 +60,7 @@ targets:
           CODE_SIGN_ENTITLEMENTS: Vinyl/Resources/Vinyl.entitlements
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) APP_GROUPS_ENABLED"
     dependencies:
+      - package: RiveRuntime
       - target: VinylWidget
         embed: true
         codeSign: true

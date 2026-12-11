@@ -68,7 +68,7 @@ struct WidgetVinylDiscGraphic: View {
                 .resizable()
                 .scaledToFill()
         } else {
-            Image("ToffeeLogo")
+            Image("ToffeeMascot")
                 .resizable()
                 .scaledToFill()
         }

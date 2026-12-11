@@ -24,7 +24,7 @@ struct ToffeePlaybackLiveActivity: Widget {
                         Image(systemName: context.state.isPlaying ? "waveform" : "pause.fill")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color(red: 0.902, green: 0.831, blue: 0.737))
-                        Image("ToffeeLogo")
+                        Image("ToffeeMascot")
                             .resizable()
                             .scaledToFill()
                             .frame(width: 24, height: 24)
@@ -82,7 +82,7 @@ struct ToffeePlaybackLiveActivity: Widget {
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color(red: 0.902, green: 0.831, blue: 0.737))
             } minimal: {
-                Image("ToffeeLogo")
+                Image("ToffeeMascot")
                     .resizable()
                     .scaledToFill()
                     .frame(width: 20, height: 20)
@@ -177,7 +177,7 @@ private struct LiveActivityArtworkView: View {
                     .resizable()
                     .scaledToFill()
             } else {
-                Image("ToffeeLogo")
+                Image("ToffeeMascot")
                     .resizable()
                     .scaledToFill()
             }

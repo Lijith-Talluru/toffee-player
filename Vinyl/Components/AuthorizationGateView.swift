@@ -8,7 +8,12 @@ struct AuthorizationGateView: View {
 
     var body: some View {
         VStack(spacing: ToffeeTheme.Spacing.lg) {
-            ToffeeMascotView(style: .hero(size: 132))
+            ToffeeRiveMascotView(
+                snapshot: .empty,
+                context: .onboarding,
+                size: 132,
+                fallbackStyle: .hero(size: 132)
+            )
 
             VStack(spacing: ToffeeTheme.Spacing.sm) {
                 Text(titleText)

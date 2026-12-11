@@ -51,6 +51,7 @@ final class UserPreferences {
         static let showRecentlyPlayed = "toffee.showRecentlyPlayed"
         static let showFavouriteTracks = "toffee.showFavouriteTracks"
         static let liveActivityEnabled = "toffee.liveActivityEnabled"
+        static let mascotMode = "toffee.mascotMode"
         static let searchHistory = "toffee.searchHistory"
     }
 
@@ -80,6 +81,10 @@ final class UserPreferences {
         didSet { defaults.set(liveActivityEnabled, forKey: Keys.liveActivityEnabled) }
     }
 
+    var mascotMode: ToffeeMascotMode {
+        didSet { defaults.set(mascotMode.rawValue, forKey: Keys.mascotMode) }
+    }
+
     var searchHistory: [String] {
         didSet { defaults.set(searchHistory, forKey: Keys.searchHistory) }
     }
@@ -91,7 +96,7 @@ final class UserPreferences {
            let parsed = AppearanceMode(rawValue: rawAppearance) {
             self.appearanceMode = parsed
         } else {
-            self.appearanceMode = .dark
+            self.appearanceMode = .light
         }
 
         if let rawStyle = defaults.string(forKey: Keys.nowPlayingStyle),
@@ -123,6 +128,13 @@ final class UserPreferences {
             self.liveActivityEnabled = defaults.bool(forKey: Keys.liveActivityEnabled)
         } else {
             self.liveActivityEnabled = true
+        }
+
+        if let rawMascotMode = defaults.string(forKey: Keys.mascotMode),
+           let parsedMascot = ToffeeMascotMode(rawValue: rawMascotMode) {
+            self.mascotMode = parsedMascot
+        } else {
+            self.mascotMode = .automatic
         }
 
         self.searchHistory = defaults.stringArray(forKey: Keys.searchHistory) ?? []

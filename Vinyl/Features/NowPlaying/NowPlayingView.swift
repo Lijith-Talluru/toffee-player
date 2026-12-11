@@ -245,27 +245,53 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button {
-                isShowingQueue = true
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "list.bullet")
-                        .font(.system(size: 14, weight: .semibold))
-                    if snapshot.queueCount > 0 {
-                        Text("\(snapshot.queueCount)")
-                            .font(ToffeeTypography.monoTime)
+            // Subtle reactive Toffee companion menu + Queue button
+            HStack(spacing: ToffeeTheme.Spacing.sm) {
+                Menu {
+                    ForEach(ToffeeMascotMode.allCases) { mode in
+                        Button {
+                            preferences.mascotMode = mode
+                        } label: {
+                            if preferences.mascotMode == mode {
+                                Label(mode.title, systemImage: "checkmark")
+                            } else {
+                                Text(mode.title)
+                            }
+                        }
+                    }
+                } label: {
+                    ToffeeRiveMascotView(
+                        snapshot: snapshot,
+                        preferredMode: preferences.mascotMode,
+                        context: .standard,
+                        size: 30,
+                        fallbackStyle: .badge(size: 30)
+                    )
+                }
+                .accessibilityLabel("Toffee mascot mood")
+
+                Button {
+                    isShowingQueue = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "list.bullet")
+                            .font(.system(size: 14, weight: .semibold))
+                        if snapshot.queueCount > 0 {
+                            Text("\(snapshot.queueCount)")
+                                .font(ToffeeTypography.monoTime)
+                        }
+                    }
+                    .foregroundStyle(ToffeeTheme.Colors.secondaryText)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(ToffeeTheme.Colors.elevatedSurface, in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 0.75)
                     }
                 }
-                .foregroundStyle(ToffeeTheme.Colors.secondaryText)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(ToffeeTheme.Colors.elevatedSurface, in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 0.75)
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open queue")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open queue")
 
             Spacer()
 

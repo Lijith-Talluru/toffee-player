@@ -7,6 +7,7 @@ A quiet, matte monochromatic native iOS music player inspired by Shiori's Japane
 - **Toffee Player Design System**: Strict matte monochrome (`#111111`, `#1A1A1A`, `#F8F7F3`, `#EEECE5`, `#999999`) with Light & Dark appearance support, Toffee cream/brown fur accents, and `Sleepy Shih Tzu Music Player.png` integrated as AppIcon & brand mascot — **Complete**
 - **Screens**: `Home`, `Search` (with Search History & Toffee empty state), `Library` (Albums Grid/List + release year, `AlbumDetailView`, `ArtistDetailView` with discography & popular tracks, `Playlists` with custom cover artwork), `NowPlaying` (Vinyl Disc + Album Sleeve toggle, Queue sheet, System Volume), and `Settings` — **Complete**
 - **WidgetKit, Dynamic Island & Action Button**: Small/Medium/Large Light & Dark Home Screen widgets, iOS 18 Control Center toggle, `ActivityKit` Dynamic Island & Lock Screen Live Activity (`NSSupportsLiveActivities`), and `AppIntents` / `AppShortcutsProvider` for Siri, Shortcuts, and Action Button — **Complete**
+- **Rive Mascot Pipeline (`RiveAssets/` + `RiveRuntime`)**: Multi-layer vector rig (`RiveAssets/ToffeeCharacter/toffee_rig.svg`), transparent Widget/Dynamic Island PNGs, step-by-step Rive rigging/State Machine guide (`RiveAssets/README_RIVE_WORKFLOW.md`), `RiveRuntime` SPM dependency in `project.yml`, `ToffeeRiveMascotView`, and `ToffeeMascotStateMapper` — **Ready for Rive `.riv` Export**
 
 See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) for the complete Windows → GitHub → Mac XcodeGen → iPhone 17 Pro signing and installation walkthrough.
 

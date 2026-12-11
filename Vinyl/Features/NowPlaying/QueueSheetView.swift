@@ -107,7 +107,12 @@ struct QueueSheetView: View {
 
     private var emptyQueueState: some View {
         VStack(spacing: ToffeeTheme.Spacing.md) {
-            ToffeeMascotView(style: .badge(size: 64))
+            ToffeeRiveMascotView(
+                snapshot: .empty,
+                context: .emptyState,
+                size: 84,
+                fallbackStyle: .badge(size: 72)
+            )
             Text("Queue is Quiet")
                 .font(ToffeeTypography.sectionTitle)
                 .foregroundStyle(ToffeeTheme.Colors.primaryText)
