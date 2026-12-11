@@ -58,7 +58,7 @@ struct ToffeePlaybackLiveActivity: Widget {
                             }
                             .buttonStyle(.plain)
 
-                            Button(intent: TogglePlayPauseIntent()) {
+                            Button(intent: TogglePlayPauseIntent(value: !context.state.isPlaying)) {
                                 Image(systemName: context.state.isPlaying ? "pause.fill" : "play.fill")
                                     .font(.title3.weight(.semibold))
                                     .foregroundStyle(Color(red: 0.902, green: 0.831, blue: 0.737))
@@ -116,7 +116,7 @@ private struct LockScreenLiveActivityView: View {
                 Spacer(minLength: 8)
 
                 HStack(spacing: 12) {
-                    Button(intent: TogglePlayPauseIntent()) {
+                    Button(intent: TogglePlayPauseIntent(value: !state.isPlaying)) {
                         Image(systemName: state.isPlaying ? "pause.fill" : "play.fill")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color(red: 0.067, green: 0.067, blue: 0.067))

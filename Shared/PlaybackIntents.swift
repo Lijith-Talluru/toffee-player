@@ -23,6 +23,7 @@ public enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible
 /// `AudioPlaybackIntent`s execute inside the app process.
 @MainActor
 public protocol PlaybackIntentHandling: AnyObject {
+    func setPlaybackStateFromIntent(isPlaying: Bool) async throws
     func togglePlayPauseFromIntent() async throws
     func skipToNextFromIntent() async throws
     func skipToPreviousFromIntent() async throws
@@ -51,15 +52,22 @@ private func reloadAllWidgetSurfaces() {
     ControlCenter.shared.reloadControls(ofKind: AppGroupConfig.controlWidgetKind)
 }
 
-public struct TogglePlayPauseIntent: AudioPlaybackIntent {
+public struct TogglePlayPauseIntent: SetValueIntent, AudioPlaybackIntent {
     public static var title: LocalizedStringResource = "Play or Pause"
-    public static var description = IntentDescription("Plays or pauses the current track in Toffee Player.")
+    public static var description = IntentDescription("Sets playback to playing or paused in Toffee Player.")
+
+    @Parameter(title: "Playing", default: true)
+    public var value: Bool
 
     public init() {}
 
+    public init(value: Bool) {
+        self.value = value
+    }
+
     @MainActor
     public func perform() async throws -> some IntentResult {
-        try await PlaybackIntentBridge.shared.requireHandler().togglePlayPauseFromIntent()
+        try await PlaybackIntentBridge.shared.requireHandler().setPlaybackStateFromIntent(isPlaying: value)
         reloadAllWidgetSurfaces()
         return .result()
     }

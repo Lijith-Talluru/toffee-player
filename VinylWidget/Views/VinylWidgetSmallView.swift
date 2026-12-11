@@ -18,7 +18,7 @@ struct VinylWidgetSmallView: View {
 
                 Spacer(minLength: 4)
 
-                Button(intent: TogglePlayPauseIntent()) {
+                Button(intent: TogglePlayPauseIntent(value: !entry.snapshot.isPlaying)) {
                     Image(systemName: entry.snapshot.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(WidgetPalette.primaryText(colorScheme))

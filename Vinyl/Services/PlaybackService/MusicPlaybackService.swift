@@ -248,23 +248,43 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
 
     // MARK: - PlaybackIntentHandling (Widget / Control Center / Action Button)
 
-    func togglePlayPauseFromIntent() async throws {
-        if player.queue.entries.isEmpty {
-            let lastSnapshot = SharedNowPlayingStore.shared.loadSnapshot()
-            guard let lastTrackID = lastSnapshot.trackID else {
-                throw PlaybackIntentError.noActiveTrack
+    func setPlaybackStateFromIntent(isPlaying: Bool) async throws {
+        if isPlaying {
+            if player.state.playbackStatus == .playing {
+                syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
+                return
             }
-            let placeholder = TrackItem(
-                id: lastTrackID,
-                title: lastSnapshot.title,
-                artistName: lastSnapshot.artist,
-                albumTitle: lastSnapshot.albumTitle,
-                duration: lastSnapshot.duration
-            )
-            try await play(tracks: [placeholder], startingAt: 0)
-            return
+            if player.queue.entries.isEmpty {
+                let lastSnapshot = SharedNowPlayingStore.shared.loadSnapshot()
+                guard let lastTrackID = lastSnapshot.trackID else {
+                    throw PlaybackIntentError.noActiveTrack
+                }
+                let placeholder = TrackItem(
+                    id: lastTrackID,
+                    title: lastSnapshot.title,
+                    artistName: lastSnapshot.artist,
+                    albumTitle: lastSnapshot.albumTitle,
+                    duration: lastSnapshot.duration
+                )
+                try await play(tracks: [placeholder], startingAt: 0)
+            } else {
+                try ensureCanPlay()
+                try audioSessionCoordinator.configurePlaybackSession()
+                try await playQueuePrepared()
+            }
+        } else {
+            if player.state.playbackStatus == .playing
+                || player.state.playbackStatus == .seekingForward
+                || player.state.playbackStatus == .seekingBackward {
+                player.pause()
+            }
+            syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
         }
-        try await togglePlayPause()
+    }
+
+    func togglePlayPauseFromIntent() async throws {
+        let shouldPlay = player.state.playbackStatus != .playing
+        try await setPlaybackStateFromIntent(isPlaying: shouldPlay)
     }
 
     func skipToNextFromIntent() async throws {

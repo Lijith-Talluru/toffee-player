@@ -46,7 +46,7 @@ struct VinylWidgetMediumView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Button(intent: TogglePlayPauseIntent()) {
+                    Button(intent: TogglePlayPauseIntent(value: !entry.snapshot.isPlaying)) {
                         Image(systemName: entry.snapshot.isPlaying ? "pause.fill" : "play.fill")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)

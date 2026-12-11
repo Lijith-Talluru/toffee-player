@@ -25,10 +25,46 @@ final class WidgetSyncCoordinator {
     }
 
     func sync(snapshot: PlaybackStateSnapshot) {
+        persistImmediateMetadata(for: snapshot)
         activeSyncTask?.cancel()
         activeSyncTask = Task { [weak self] in
             await self?.performSync(for: snapshot)
         }
+    }
+
+    private func persistImmediateMetadata(for snapshot: PlaybackStateSnapshot) {
+        guard let track = snapshot.currentTrack else {
+            cachedTrackID = nil
+            cachedArtworkFileName = nil
+            try? store.save(.idle, artworkJPEGData: nil)
+            return
+        }
+
+        let existingArtworkFileName = (cachedTrackID == track.id) ? cachedArtworkFileName : nil
+        let immediateSnapshot = makeWidgetSnapshot(
+            from: snapshot,
+            track: track,
+            artworkFileName: existingArtworkFileName
+        )
+        try? store.save(immediateSnapshot, artworkJPEGData: nil)
+    }
+
+    private func makeWidgetSnapshot(
+        from snapshot: PlaybackStateSnapshot,
+        track: TrackItem,
+        artworkFileName: String?
+    ) -> WidgetPlaybackSnapshot {
+        WidgetPlaybackSnapshot(
+            trackID: track.id,
+            title: track.title,
+            artist: track.artistName,
+            albumTitle: track.albumTitle,
+            isPlaying: snapshot.isPlaying,
+            duration: snapshot.duration,
+            elapsedTime: snapshot.elapsedTime,
+            artworkFileName: artworkFileName,
+            updatedAt: .now
+        )
     }
 
     private func performSync(for snapshot: PlaybackStateSnapshot) async {
@@ -62,16 +98,10 @@ final class WidgetSyncCoordinator {
 
         guard !Task.isCancelled else { return }
 
-        let widgetSnapshot = WidgetPlaybackSnapshot(
-            trackID: track.id,
-            title: track.title,
-            artist: track.artistName,
-            albumTitle: track.albumTitle,
-            isPlaying: snapshot.isPlaying,
-            duration: snapshot.duration,
-            elapsedTime: snapshot.elapsedTime,
-            artworkFileName: artworkFileName,
-            updatedAt: .now
+        let widgetSnapshot = makeWidgetSnapshot(
+            from: snapshot,
+            track: track,
+            artworkFileName: artworkFileName
         )
 
         do {
