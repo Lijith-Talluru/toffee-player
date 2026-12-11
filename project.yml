@@ -1,0 +1,139 @@
+name: Vinyl
+options:
+  bundleIdPrefix: com.personal.vinyl
+  deploymentTarget:
+    iOS: "18.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+configs:
+  Debug: debug
+  DebugFullCapabilities: debug
+  Release: release
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    SWIFT_STRICT_CONCURRENCY: targeted
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1" # iPhone only
+    DEVELOPMENT_TEAM: "" # Select your Apple Personal Team or Developer Team in Xcode
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+
+targets:
+  Vinyl:
+    type: application
+    platform: iOS
+    sources:
+      - path: Vinyl
+        excludes:
+          - "**/*.md"
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal.vinyl.player
+        PRODUCT_NAME: Vinyl
+        INFOPLIST_FILE: Vinyl/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+      configs:
+        Debug:
+          # Personal-Team-compatible by default: omits App Groups entitlement
+          CODE_SIGN_ENTITLEMENTS: Vinyl/Resources/Vinyl-Personal.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+        DebugFullCapabilities:
+          CODE_SIGN_ENTITLEMENTS: Vinyl/Resources/Vinyl.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG APP_GROUPS_ENABLED"
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Vinyl/Resources/Vinyl.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) APP_GROUPS_ENABLED"
+    dependencies:
+      - target: VinylWidget
+        embed: true
+        codeSign: true
+
+  VinylWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: VinylWidget
+        excludes:
+          - "**/*.md"
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal.vinyl.player.widget
+        PRODUCT_NAME: VinylWidget
+        INFOPLIST_FILE: VinylWidget/Resources/Info.plist
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME: WidgetBackground
+        SKIP_INSTALL: YES
+        ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: "$(inherited)"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+      configs:
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: VinylWidget/Resources/VinylWidget-Personal.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+        DebugFullCapabilities:
+          CODE_SIGN_ENTITLEMENTS: VinylWidget/Resources/VinylWidget.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG APP_GROUPS_ENABLED"
+        Release:
+          CODE_SIGN_ENTITLEMENTS: VinylWidget/Resources/VinylWidget.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) APP_GROUPS_ENABLED"
+
+  VinylTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/VinylTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal.vinyl.player.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Vinyl.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Vinyl"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    dependencies:
+      - target: Vinyl
+
+schemes:
+  Vinyl:
+    build:
+      targets:
+        Vinyl: all
+        VinylWidget: all
+        VinylTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - VinylTests
+    profile:
+      config: Release
+    archive:
+      config: Release
+
+  Vinyl-FullCapabilities:
+    build:
+      targets:
+        Vinyl: all
+        VinylWidget: all
+        VinylTests: [test]
+    run:
+      config: DebugFullCapabilities
+    test:
+      config: DebugFullCapabilities
+      targets:
+        - VinylTests
+    profile:
+      config: Release
+    archive:
+      config: Release

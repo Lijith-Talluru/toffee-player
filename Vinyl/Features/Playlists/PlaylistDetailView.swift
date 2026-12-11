@@ -1,0 +1,225 @@
+import SwiftData
+import SwiftUI
+
+struct LocalPlaylistDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+
+    let playlist: LocalPlaylist
+    @Bindable var viewModel: PlaylistsViewModel
+
+    @State private var editMode: EditMode = .inactive
+    @State private var isEditingDetails = false
+    @State private var isConfirmingDelete = false
+
+    var body: some View {
+        let orderedTracks = playlist.sortedTracks
+
+        List {
+            headerSection(trackCount: orderedTracks.count)
+                .listRowBackground(ToffeeTheme.Colors.background)
+                .listRowSeparator(.hidden)
+
+            if orderedTracks.isEmpty {
+                Text("No songs added yet. Tap '+' on any track in Library or Search to add it here.")
+                    .font(ToffeeTypography.artistSubtitle)
+                    .foregroundStyle(ToffeeTheme.Colors.secondaryText)
+                    .listRowBackground(ToffeeTheme.Colors.background)
+            } else {
+                ForEach(Array(orderedTracks.enumerated()), id: \.element.id) { index, entry in
+                    let track = entry.toTrackItem()
+                    TrackRowView(
+                        track: track,
+                        isCurrentTrack: track.id == viewModel.currentTrackID,
+                        isPlaying: viewModel.isPlaying,
+                        onTap: {
+                            viewModel.playLocalPlaylist(playlist, startingAt: index)
+                        },
+                        onPlayNext: { viewModel.enqueueNext(track) },
+                        onAddToQueue: { viewModel.enqueueLater(track) }
+                    )
+                    .listRowBackground(ToffeeTheme.Colors.background)
+                    .listRowSeparatorTint(ToffeeTheme.Colors.hairline)
+                }
+                .onDelete { offsets in
+                    viewModel.removeTracks(at: offsets, from: playlist, in: modelContext)
+                }
+                .onMove { source, destination in
+                    viewModel.moveTracks(from: source, to: destination, in: playlist, context: modelContext)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+        .environment(\.editMode, $editMode)
+        .navigationTitle(playlist.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        editMode = editMode.isEditing ? .inactive : .active
+                    } label: {
+                        Label(
+                            editMode.isEditing ? "Done Reordering" : "Reorder & Remove Tracks",
+                            systemImage: "arrow.up.arrow.down"
+                        )
+                    }
+
+                    Button {
+                        isEditingDetails = true
+                    } label: {
+                        Label("Edit Details & Cover Art", systemImage: "pencil")
+                    }
+
+                    Button(role: .destructive) {
+                        isConfirmingDelete = true
+                    } label: {
+                        Label("Delete Playlist", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .foregroundStyle(ToffeeTheme.Colors.accent)
+                }
+            }
+        }
+        .sheet(isPresented: $isEditingDetails) {
+            PlaylistEditorSheet(
+                mode: .edit(
+                    currentName: playlist.name,
+                    currentSummary: playlist.summary,
+                    currentArtworkData: playlist.customArtworkData
+                ),
+                onSave: { newName, newSummary, newArtworkData in
+                    viewModel.updatePlaylist(
+                        playlist,
+                        name: newName,
+                        summary: newSummary,
+                        artworkData: newArtworkData,
+                        in: modelContext
+                    )
+                }
+            )
+        }
+        .confirmationDialog(
+            "Delete \"\(playlist.name)\"?",
+            isPresented: $isConfirmingDelete,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Playlist", role: .destructive) {
+                viewModel.deletePlaylist(playlist, in: modelContext)
+                dismiss()
+            }
+        }
+        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 84) }
+    }
+
+    private func headerSection(trackCount: Int) -> some View {
+        VStack(spacing: ToffeeTheme.Spacing.md) {
+            ArtworkView(
+                artwork: nil,
+                imageData: playlist.customArtworkData,
+                title: playlist.name,
+                size: 196,
+                cornerRadius: ToffeeTheme.Radius.lg
+            )
+
+            VStack(spacing: 4) {
+                Text(playlist.name)
+                    .font(ToffeeTypography.trackTitleLarge)
+                    .foregroundStyle(ToffeeTheme.Colors.primaryText)
+                if let summary = playlist.summary, !summary.isEmpty {
+                    Text(summary)
+                        .font(ToffeeTypography.artistSubtitle)
+                        .foregroundStyle(ToffeeTheme.Colors.secondaryText)
+                        .multilineTextAlignment(.center)
+                }
+                Text("\(trackCount) tracks")
+                    .font(ToffeeTypography.caption)
+                    .foregroundStyle(ToffeeTheme.Colors.tertiaryText)
+            }
+
+            Button {
+                viewModel.playLocalPlaylist(playlist, startingAt: 0)
+            } label: {
+                Label("Play Playlist", systemImage: "play.fill")
+                    .font(ToffeeTypography.trackTitle)
+                    .foregroundStyle(ToffeeTheme.Colors.accentContrast)
+                    .padding(.horizontal, ToffeeTheme.Spacing.xl)
+                    .padding(.vertical, 11)
+                    .background(
+                        trackCount > 0 ? ToffeeTheme.Colors.accent : ToffeeTheme.Colors.elevatedSurface,
+                        in: Capsule()
+                    )
+            }
+            .disabled(trackCount == 0)
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, ToffeeTheme.Spacing.md)
+    }
+}
+
+struct ApplePlaylistDetailView: View {
+    let playlist: PlaylistItem
+    @Bindable var viewModel: PlaylistsViewModel
+
+    @State private var tracks: [TrackItem] = []
+
+    var body: some View {
+        List {
+            VStack(spacing: ToffeeTheme.Spacing.md) {
+                ArtworkView(artwork: playlist.artwork, title: playlist.name, size: 196, cornerRadius: ToffeeTheme.Radius.lg)
+                Text(playlist.name)
+                    .font(ToffeeTypography.trackTitleLarge)
+                    .foregroundStyle(ToffeeTheme.Colors.primaryText)
+                if let desc = playlist.descriptionText, !desc.isEmpty {
+                    Text(desc)
+                        .font(ToffeeTypography.artistSubtitle)
+                        .foregroundStyle(ToffeeTheme.Colors.secondaryText)
+                        .multilineTextAlignment(.center)
+                }
+                Button {
+                    viewModel.playAppleMusicPlaylist(playlist, startingAt: 0)
+                } label: {
+                    Label("Play Playlist", systemImage: "play.fill")
+                        .font(ToffeeTypography.trackTitle)
+                        .foregroundStyle(ToffeeTheme.Colors.accentContrast)
+                        .padding(.horizontal, ToffeeTheme.Spacing.xl)
+                        .padding(.vertical, 11)
+                        .background(ToffeeTheme.Colors.accent, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, ToffeeTheme.Spacing.md)
+            .listRowBackground(ToffeeTheme.Colors.background)
+            .listRowSeparator(.hidden)
+
+            ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
+                TrackRowView(
+                    track: track,
+                    isCurrentTrack: track.id == viewModel.currentTrackID,
+                    isPlaying: viewModel.isPlaying,
+                    onTap: {
+                        viewModel.playAppleMusicPlaylist(playlist, startingAt: index)
+                    },
+                    onPlayNext: { viewModel.enqueueNext(track) },
+                    onAddToQueue: { viewModel.enqueueLater(track) }
+                )
+                .listRowBackground(ToffeeTheme.Colors.background)
+                .listRowSeparatorTint(ToffeeTheme.Colors.hairline)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+        .navigationTitle(playlist.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 84) }
+        .task {
+            tracks = await viewModel.fetchTracks(for: playlist)
+        }
+    }
+}
