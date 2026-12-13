@@ -62,4 +62,38 @@ final class ToffeeMascotStateMapperTests: XCTestCase {
         XCTAssertTrue(emptyInputs.isSleeping)
         XCTAssertEqual(emptyInputs.mood, 2)
     }
+
+    func testPuppetStateAndPoseReflectExpressionsAndProps() {
+        let playing = PlaybackStateSnapshot(
+            currentTrack: TrackItem(id: "1", title: "Says", artistName: "Nils Frahm"),
+            status: .playing,
+            elapsedTime: 10,
+            duration: 100,
+            isShuffleEnabled: false,
+            repeatMode: .off,
+            queueCount: 1
+        )
+        let listening = ToffeeMascotStateMapper.map(snapshot: playing, preferredMode: .listening)
+        let listeningState = ToffeePuppetState.resolve(from: listening)
+        XCTAssertEqual(listeningState, .listening)
+        let listeningPose = ToffeePuppetPose.evaluate(state: listeningState, elapsed: 0.5, energy: listening.energy)
+        XCTAssertTrue(listeningPose.showHeadphones)
+        XCTAssertFalse(listeningPose.showMicrophone)
+        XCTAssertEqual(listeningPose.expression, .open)
+
+        let singing = ToffeeMascotStateMapper.map(snapshot: playing, preferredMode: .singing)
+        let singingState = ToffeePuppetState.resolve(from: singing)
+        XCTAssertEqual(singingState, .singing)
+        let singingPose = ToffeePuppetPose.evaluate(state: singingState, elapsed: 0.5, energy: singing.energy)
+        XCTAssertTrue(singingPose.showMicrophone)
+        XCTAssertFalse(singingPose.showHeadphones)
+        XCTAssertEqual(singingPose.expression, .happy)
+
+        let sleeping = ToffeeMascotStateMapper.map(snapshot: .empty, context: .emptyState)
+        let sleepingState = ToffeePuppetState.resolve(from: sleeping)
+        XCTAssertEqual(sleepingState, .sleeping)
+        let sleepingPose = ToffeePuppetPose.evaluate(state: sleepingState, elapsed: 0.5, energy: sleeping.energy)
+        XCTAssertEqual(sleepingPose.expression, .sleepy)
+        XCTAssertNotNil(sleepingPose.sleepZPhase)
+    }
 }

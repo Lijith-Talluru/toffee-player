@@ -1,0 +1,12 @@
+﻿{
+  "images" : [
+    {
+      "filename" : "ToffeePartExprHappy.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

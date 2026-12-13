@@ -46,11 +46,7 @@ struct ToffeeRiveMascotView: View {
 
     @ViewBuilder
     private var fallbackView: some View {
-        if let fallbackStyle {
-            ToffeeMascotView(style: fallbackStyle)
-        } else {
-            ToffeeMascotView(style: .badge(size: size))
-        }
+        ToffeeAnimatedMascotView(inputs: inputs, size: size)
     }
 }
 

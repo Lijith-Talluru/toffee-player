@@ -21,9 +21,14 @@ struct ArtistDetailView: View {
                 headerView
 
                 if isLoading && detail.popularTracks.isEmpty && detail.albums.isEmpty {
-                    ToffeeMascotView(style: .loading)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, ToffeeTheme.Spacing.xl)
+                    ToffeeRiveMascotView(
+                        snapshot: .empty,
+                        context: .loading,
+                        size: 96,
+                        fallbackStyle: .loading
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, ToffeeTheme.Spacing.xl)
                 } else {
                     if !detail.popularTracks.isEmpty {
                         VStack(alignment: .leading, spacing: ToffeeTheme.Spacing.sm) {

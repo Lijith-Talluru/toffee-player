@@ -21,9 +21,14 @@ struct AlbumDetailView: View {
                 .listRowSeparator(.hidden)
 
             if isLoading && tracks.isEmpty {
-                ToffeeMascotView(style: .loading)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, ToffeeTheme.Spacing.lg)
+                ToffeeRiveMascotView(
+                    snapshot: .empty,
+                    context: .loading,
+                    size: 96,
+                    fallbackStyle: .loading
+                )
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, ToffeeTheme.Spacing.lg)
                     .listRowBackground(ToffeeTheme.Colors.background)
                     .listRowSeparator(.hidden)
             } else {

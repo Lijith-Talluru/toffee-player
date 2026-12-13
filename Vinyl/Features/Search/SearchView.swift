@@ -273,7 +273,12 @@ struct SearchView: View {
     private var noResultsPrompt: some View {
         VStack(spacing: ToffeeTheme.Spacing.md) {
             Spacer()
-            ToffeeMascotView(style: .badge(size: 72))
+            ToffeeRiveMascotView(
+                snapshot: .empty,
+                context: .emptyState,
+                size: 88,
+                fallbackStyle: .badge(size: 72)
+            )
             Text("No matches for \"\(viewModel.query)\"")
                 .font(ToffeeTypography.trackTitle)
                 .foregroundStyle(ToffeeTheme.Colors.primaryText)
