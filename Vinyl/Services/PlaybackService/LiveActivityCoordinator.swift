@@ -1,6 +1,7 @@
 import ActivityKit
 import Foundation
 import OSLog
+import UIKit
 
 /// Manages a single local ActivityKit Live Activity (`pushType: nil`) for Dynamic Island
 /// and Lock Screen playback status, strictly preventing duplicate activities.
@@ -44,7 +45,7 @@ final class LiveActivityCoordinator {
                 await duplicate.end(nil, dismissalPolicy: .immediate)
             }
             await active.update(content)
-        } else {
+        } else if UIApplication.shared.applicationState == .active {
             do {
                 _ = try Activity.request(
                     attributes: ToffeePlaybackAttributes(),

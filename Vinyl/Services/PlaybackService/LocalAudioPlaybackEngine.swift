@@ -302,13 +302,11 @@ final class LocalAudioPlaybackEngine: NSObject {
 
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = info
-        center.playbackState = isPlaying ? .playing : .paused
     }
 
     private func clearNowPlayingInfo() {
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = nil
-        center.playbackState = .stopped
     }
 
     private func configureRemoteCommandsIfNeeded() {

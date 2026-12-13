@@ -140,7 +140,7 @@ struct HomeView: View {
         return HStack(spacing: ToffeeTheme.Spacing.md) {
             ToffeeRiveMascotView(
                 snapshot: viewModel.currentPlayback,
-                preferredMode: preferences.mascotMode,
+                preferredMode: preferences.mascotMode == .automatic ? .singing : preferences.mascotMode,
                 context: track == nil ? .onboarding : .standard,
                 size: 84,
                 fallbackStyle: .badge(size: 84)

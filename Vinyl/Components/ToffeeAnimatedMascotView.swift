@@ -250,7 +250,10 @@ struct ToffeeAnimatedMascotView: View {
         let isSinging = puppetState == .singing
         let showsMusicPose = pose.showHeadphones || pose.expression == .happy
         let hopLiftRatio = max(0, min(1, -pose.bodyOffsetY / 18.0))
-        let squashX = max(0.95, min(1.05, 1.0 - (pose.bodyScaleY - 1.0) * 0.45))
+        let squashX = max(0.94, min(1.06, 1.0 - (pose.bodyScaleY - 1.0) * 0.65))
+        let motionScale = max(0.42, u)
+        let dynamicOffsetX = pose.bodyOffsetX * motionScale * 0.85
+        let dynamicOffsetY = (pose.bodyOffsetY * 1.15 + pose.headOffsetY * 0.65) * motionScale
 
         ZStack {
             // Grounding matte paper shadow that subtly softens during bounces
@@ -258,7 +261,7 @@ struct ToffeeAnimatedMascotView: View {
                 .fill(Color.black.opacity(0.14 - hopLiftRatio * 0.04))
                 .frame(width: size * 0.56, height: size * 0.09)
                 .blur(radius: max(2, size * 0.025))
-                .scaleEffect(1.0 - hopLiftRatio * 0.12)
+                .scaleEffect(1.0 - hopLiftRatio * 0.14)
                 .offset(y: size * 0.41)
 
             ZStack {
@@ -283,12 +286,12 @@ struct ToffeeAnimatedMascotView: View {
             .frame(width: size * 0.90, height: size * 0.90)
             .scaleEffect(x: squashX, y: pose.bodyScaleY, anchor: .bottom)
             .rotationEffect(
-                .degrees(pose.headRotationDeg * 0.65 + (puppetState == .sleeping ? -3.5 : 0)),
+                .degrees(pose.headRotationDeg * 0.9 + (puppetState == .sleeping ? -3.5 : 0)),
                 anchor: .bottom
             )
             .offset(
-                x: pose.bodyOffsetX * u * 0.55,
-                y: (pose.bodyOffsetY * 0.72 + pose.headOffsetY * 0.40) * u
+                x: dynamicOffsetX,
+                y: dynamicOffsetY
             )
             .opacity(puppetState == .sleeping ? 0.92 : 1.0)
 
