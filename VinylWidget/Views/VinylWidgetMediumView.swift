@@ -123,6 +123,8 @@ struct VinylWidgetMediumView: View {
                     WidgetPlaybackControlsRow(
                         isPlaying: entry.snapshot.isPlaying,
                         theme: theme,
+                        isShuffleEnabled: entry.snapshot.isShuffleEnabled,
+                        repeatModeRaw: entry.snapshot.repeatModeRaw,
                         includeShuffleRepeat: true,
                         playCircleSize: 36,
                         iconSize: 13.5,
@@ -178,6 +180,8 @@ struct VinylWidgetMediumView: View {
                     WidgetPlaybackControlsRow(
                         isPlaying: entry.snapshot.isPlaying,
                         theme: theme,
+                        isShuffleEnabled: entry.snapshot.isShuffleEnabled,
+                        repeatModeRaw: entry.snapshot.repeatModeRaw,
                         includeShuffleRepeat: true,
                         playCircleSize: 36,
                         iconSize: 13.5,

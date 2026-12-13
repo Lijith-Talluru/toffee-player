@@ -10,6 +10,8 @@ public struct WidgetPlaybackSnapshot: Codable, Sendable, Equatable {
     public let duration: TimeInterval
     public let elapsedTime: TimeInterval
     public let artworkFileName: String?
+    public let isShuffleEnabled: Bool
+    public let repeatModeRaw: String
     public let updatedAt: Date
 
     public init(
@@ -21,6 +23,8 @@ public struct WidgetPlaybackSnapshot: Codable, Sendable, Equatable {
         duration: TimeInterval = 0,
         elapsedTime: TimeInterval = 0,
         artworkFileName: String? = nil,
+        isShuffleEnabled: Bool = false,
+        repeatModeRaw: String = "off",
         updatedAt: Date = .now
     ) {
         self.trackID = trackID
@@ -31,6 +35,8 @@ public struct WidgetPlaybackSnapshot: Codable, Sendable, Equatable {
         self.duration = duration
         self.elapsedTime = elapsedTime
         self.artworkFileName = artworkFileName
+        self.isShuffleEnabled = isShuffleEnabled
+        self.repeatModeRaw = repeatModeRaw
         self.updatedAt = updatedAt
     }
 

@@ -116,6 +116,8 @@ struct WidgetMusicStatusBar: View {
 struct WidgetPlaybackControlsRow: View {
     let isPlaying: Bool
     let theme: ToffeeWidgetTheme
+    var isShuffleEnabled: Bool = false
+    var repeatModeRaw: String = "off"
     var includeShuffleRepeat: Bool = false
     var playCircleSize: CGFloat = 38
     var iconSize: CGFloat = 15
@@ -126,8 +128,8 @@ struct WidgetPlaybackControlsRow: View {
             if includeShuffleRepeat {
                 Button(intent: ToggleShuffleIntent()) {
                     Image(systemName: "shuffle")
-                        .font(.system(size: iconSize * 0.86, weight: .medium))
-                        .foregroundStyle(WidgetPalette.secondaryText(theme))
+                        .font(.system(size: iconSize * 0.86, weight: isShuffleEnabled ? .bold : .medium))
+                        .foregroundStyle(isShuffleEnabled ? WidgetPalette.primaryText(theme) : WidgetPalette.secondaryText(theme))
                         .frame(width: 24, height: 28)
                 }
                 .buttonStyle(.plain)
@@ -163,9 +165,9 @@ struct WidgetPlaybackControlsRow: View {
 
             if includeShuffleRepeat {
                 Button(intent: ToggleRepeatIntent()) {
-                    Image(systemName: "repeat")
-                        .font(.system(size: iconSize * 0.86, weight: .medium))
-                        .foregroundStyle(WidgetPalette.secondaryText(theme))
+                    Image(systemName: repeatModeRaw == "one" ? "repeat.1" : "repeat")
+                        .font(.system(size: iconSize * 0.86, weight: repeatModeRaw == "off" ? .medium : .bold))
+                        .foregroundStyle(repeatModeRaw == "off" ? WidgetPalette.secondaryText(theme) : WidgetPalette.primaryText(theme))
                         .frame(width: 24, height: 28)
                 }
                 .buttonStyle(.plain)

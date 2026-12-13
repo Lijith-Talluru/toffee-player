@@ -63,6 +63,8 @@ final class WidgetSyncCoordinator {
             duration: snapshot.duration,
             elapsedTime: snapshot.elapsedTime,
             artworkFileName: artworkFileName,
+            isShuffleEnabled: snapshot.isShuffleEnabled,
+            repeatModeRaw: snapshot.repeatMode.rawValue,
             updatedAt: .now
         )
     }

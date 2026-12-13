@@ -63,6 +63,8 @@ struct VinylWidgetLargeView: View {
                 WidgetPlaybackControlsRow(
                     isPlaying: entry.snapshot.isPlaying,
                     theme: theme,
+                    isShuffleEnabled: entry.snapshot.isShuffleEnabled,
+                    repeatModeRaw: entry.snapshot.repeatModeRaw,
                     includeShuffleRepeat: true,
                     playCircleSize: 44,
                     iconSize: 16,

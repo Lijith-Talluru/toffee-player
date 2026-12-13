@@ -531,38 +531,22 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
 
             if !hasActiveQueue {
                 let lastSnapshot = SharedNowPlayingStore.shared.loadSnapshot()
+                if try await startOfflineQueueForIntent(preferredTrackID: lastSnapshot.trackID) {
+                    return
+                }
                 guard let lastTrackID = lastSnapshot.trackID else {
                     throw PlaybackIntentError.noActiveTrack
                 }
-                if lastTrackID.hasPrefix("offline:") {
-                    let resolved = OfflineMusicLibrary.resolvePlaybackMetadata(
-                        forTrackID: lastTrackID,
-                        fallbackAudioFileName: nil,
-                        fallbackArtworkFileName: nil,
-                        in: nil
-                    )
-                    let offlinePlaceholder = TrackItem(
-                        id: lastTrackID,
-                        title: lastSnapshot.title,
-                        artistName: lastSnapshot.artist,
-                        albumTitle: lastSnapshot.albumTitle,
-                        duration: lastSnapshot.duration,
-                        localAudioFileName: resolved.audioFileName,
-                        localArtworkFileName: resolved.artworkFileName
-                    )
-                    try await play(tracks: [offlinePlaceholder], startingAt: 0)
-                } else {
-                    let parsedPersistentID = UInt64(lastTrackID.replacingOccurrences(of: "mp-", with: ""))
-                    let placeholder = TrackItem(
-                        id: lastTrackID,
-                        title: lastSnapshot.title,
-                        artistName: lastSnapshot.artist,
-                        albumTitle: lastSnapshot.albumTitle,
-                        duration: lastSnapshot.duration,
-                        mediaPersistentID: parsedPersistentID
-                    )
-                    try await play(tracks: [placeholder], startingAt: 0)
-                }
+                let parsedPersistentID = UInt64(lastTrackID.replacingOccurrences(of: "mp-", with: ""))
+                let placeholder = TrackItem(
+                    id: lastTrackID,
+                    title: lastSnapshot.title,
+                    artistName: lastSnapshot.artist,
+                    albumTitle: lastSnapshot.albumTitle,
+                    duration: lastSnapshot.duration,
+                    mediaPersistentID: parsedPersistentID
+                )
+                try await play(tracks: [placeholder], startingAt: 0)
             } else {
                 try await togglePlayPause()
             }
@@ -580,17 +564,41 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
     }
 
     func skipToNextFromIntent() async throws {
-        guard !snapshot.queueItems.isEmpty else {
+        if snapshot.queueItems.isEmpty {
+            let loaded = try await startOfflineQueueForIntent(preferredTrackID: nil, startingOffset: 1)
+            if loaded { return }
             throw PlaybackIntentError.noActiveTrack
         }
         try await skipToNext()
     }
 
     func skipToPreviousFromIntent() async throws {
-        guard !snapshot.queueItems.isEmpty else {
+        if snapshot.queueItems.isEmpty {
+            let loaded = try await startOfflineQueueForIntent(preferredTrackID: nil, startingOffset: 0)
+            if loaded { return }
             throw PlaybackIntentError.noActiveTrack
         }
         try await skipToPrevious()
+    }
+
+    private func startOfflineQueueForIntent(preferredTrackID: String?, startingOffset: Int = 0) async throws -> Bool {
+        OfflineMusicLibrary.shared.seedFavoritePlaylistsIfNeeded()
+        await OfflineMusicLibrary.shared.importBundledHindiCollectionIfNeeded()
+        _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
+
+        let offlineTracks = OfflineMusicLibrary.shared.fetchPlayableTracks()
+        guard !offlineTracks.isEmpty else { return false }
+
+        let targetIndex: Int
+        if let preferredTrackID,
+           let matchedIndex = offlineTracks.firstIndex(where: { $0.id == preferredTrackID }) {
+            targetIndex = matchedIndex
+        } else {
+            targetIndex = min(max(0, startingOffset), offlineTracks.count - 1)
+        }
+
+        try await play(tracks: offlineTracks, startingAt: targetIndex)
+        return true
     }
 
     func toggleShuffleFromIntent() async throws {
@@ -923,6 +931,8 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
         let metadataOrPlayStateChanged =
             updated.currentTrack?.id != snapshot.currentTrack?.id
             || updated.isPlaying != snapshot.isPlaying
+            || updated.isShuffleEnabled != snapshot.isShuffleEnabled
+            || updated.repeatMode != snapshot.repeatMode
 
         snapshot = updated
 
