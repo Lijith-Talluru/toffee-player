@@ -79,7 +79,7 @@ final class LiveActivityAndIntentsTests: XCTestCase {
         }
     }
 
-    private func executeAsSetValueIntent<I: SetValueIntent>(_ intent: I) async throws where I.Value == Bool {
+    private func executeAsSetValueIntent<I: SetValueIntent>(_ intent: I) async throws where I.ValueType == Bool {
         _ = try await intent.perform()
     }
 

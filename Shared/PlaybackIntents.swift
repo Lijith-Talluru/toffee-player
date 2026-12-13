@@ -62,6 +62,7 @@ public struct TogglePlayPauseIntent: SetValueIntent, AudioPlaybackIntent {
     public init() {}
 
     public init(value: Bool) {
+        self.init()
         self.value = value
     }
 
