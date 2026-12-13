@@ -1,7 +1,7 @@
 import Foundation
 
 @MainActor
-protocol PlaybackServicing: AnyObject {
+protocol PlaybackServicing: AnyObject, Sendable {
     var snapshot: PlaybackStateSnapshot { get }
 
     func play(track: TrackItem, in queue: [TrackItem]) async throws

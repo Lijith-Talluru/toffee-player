@@ -19,7 +19,7 @@ struct SubscriptionCapabilities: Sendable, Equatable {
 }
 
 @MainActor
-protocol AuthorizationServicing: AnyObject {
+protocol AuthorizationServicing: AnyObject, Sendable {
     var authorizationState: MusicAuthorizationState { get }
     var subscriptionCapabilities: SubscriptionCapabilities { get }
 

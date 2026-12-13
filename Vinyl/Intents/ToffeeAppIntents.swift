@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 import MusicKit
-import SwiftData
+@preconcurrency import SwiftData
 
 /// AppEntity representing either a custom SwiftData playlist or an Apple Music library playlist
 /// for Action Button, Shortcuts, and Siri selection.

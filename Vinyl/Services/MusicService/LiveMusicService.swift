@@ -16,7 +16,7 @@ final class LiveMusicService: MusicServicing {
     func fetchRecentlyAddedAlbums() async throws -> [AlbumItem] {
         try ensureAuthorized()
         var request = MusicLibraryRequest<Album>()
-        request.sort(by: \.addedDate, ascending: false)
+        request.sort(by: \.libraryAddedDate, ascending: false)
         request.limit = 20
         let response = try await request.response()
         return response.items.map(AlbumItem.init(album:))

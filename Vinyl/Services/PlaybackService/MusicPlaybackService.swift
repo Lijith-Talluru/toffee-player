@@ -3,7 +3,7 @@ import Foundation
 import MusicKit
 import Observation
 import OSLog
-import SwiftData
+@preconcurrency import SwiftData
 
 /// Live playback engine backed by `ApplicationMusicPlayer.shared`.
 /// Keeps an isolated in-app queue, observes player state & queue transitions,

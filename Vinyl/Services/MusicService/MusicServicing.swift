@@ -26,7 +26,7 @@ struct SearchResultsBundle: Sendable {
 }
 
 @MainActor
-protocol MusicServicing: AnyObject {
+protocol MusicServicing: AnyObject, Sendable {
     func fetchRecentlyPlayed() async throws -> [TrackItem]
     func fetchRecentlyAddedAlbums() async throws -> [AlbumItem]
     func fetchLibrarySongs(limit: Int) async throws -> [TrackItem]
