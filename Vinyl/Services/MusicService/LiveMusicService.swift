@@ -53,10 +53,8 @@ final class LiveMusicService: MusicServicing {
     }
 
     func fetchLibraryPlaylists(limit: Int) async throws -> [PlaylistItem] {
-        if MPMediaLibrary.authorizationStatus() == .authorized {
-            return MediaLibraryBridge.fetchLibraryPlaylists(limit: limit)
-        }
-        return []
+        // Playlists are managed locally in SwiftData (`Hindi`, `Gods`, and user mixes)
+        []
     }
 
     func fetchTracks(for album: AlbumItem) async throws -> [TrackItem] {

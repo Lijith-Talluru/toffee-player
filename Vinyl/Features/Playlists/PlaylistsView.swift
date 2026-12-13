@@ -48,25 +48,9 @@ struct PlaylistsEmbeddedView: View {
                     }
                 }
             } header: {
-                Text("Custom Playlists")
+                Text("My Playlists")
                     .font(ToffeeTypography.caption)
                     .foregroundStyle(ToffeeTheme.Colors.secondaryText)
-            }
-
-            if !viewModel.libraryPlaylists.isEmpty {
-                Section {
-                    ForEach(viewModel.libraryPlaylists) { playlist in
-                        NavigationLink(value: playlist) {
-                            ApplePlaylistRow(playlist: playlist)
-                        }
-                        .listRowBackground(ToffeeTheme.Colors.background)
-                        .listRowSeparatorTint(ToffeeTheme.Colors.hairline)
-                    }
-                } header: {
-                    Text("Apple Music Library")
-                        .font(ToffeeTypography.caption)
-                        .foregroundStyle(ToffeeTheme.Colors.secondaryText)
-                }
             }
         }
         .listStyle(.plain)
@@ -90,13 +74,7 @@ struct PlaylistsEmbeddedView: View {
                 LocalPlaylistDetailView(playlist: playlist, viewModel: viewModel)
             }
         }
-        .navigationDestination(for: PlaylistItem.self) { playlist in
-            ApplePlaylistDetailView(playlist: playlist, viewModel: viewModel)
-        }
         .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 84) }
-        .task {
-            await viewModel.loadAppleMusicPlaylists()
-        }
     }
 }
 
@@ -128,31 +106,6 @@ private struct LocalPlaylistRow: View {
                     .font(ToffeeTypography.trackTitle)
                     .foregroundStyle(ToffeeTheme.Colors.primaryText)
                 Text("\(playlist.tracks.count) tracks")
-                    .font(ToffeeTypography.caption)
-                    .foregroundStyle(ToffeeTheme.Colors.secondaryText)
-            }
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-private struct ApplePlaylistRow: View {
-    let playlist: PlaylistItem
-
-    var body: some View {
-        HStack(spacing: ToffeeTheme.Spacing.md) {
-            ArtworkView(
-                artwork: playlist.artwork,
-                mediaPersistentID: playlist.mediaPersistentID,
-                title: playlist.name,
-                size: 52,
-                cornerRadius: ToffeeTheme.Radius.sm
-            )
-            VStack(alignment: .leading, spacing: 3) {
-                Text(playlist.name)
-                    .font(ToffeeTypography.trackTitle)
-                    .foregroundStyle(ToffeeTheme.Colors.primaryText)
-                Text("Apple Music")
                     .font(ToffeeTypography.caption)
                     .foregroundStyle(ToffeeTheme.Colors.secondaryText)
             }

@@ -258,16 +258,11 @@ struct HomeView: View {
             }
         }
 
-        if !localPlaylists.isEmpty || !viewModel.libraryPlaylists.isEmpty {
+        if !localPlaylists.isEmpty {
             HorizontalShelfSection(title: "Playlists") {
                 ForEach(localPlaylists) { playlist in
                     HomeLocalPlaylistCard(playlist: playlist) {
                         onOpenLocalPlaylist(playlist)
-                    }
-                }
-                ForEach(viewModel.libraryPlaylists) { playlist in
-                    HomePlaylistCard(playlist: playlist) {
-                        viewModel.playPlaylist(playlist)
                     }
                 }
             }

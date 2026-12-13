@@ -27,15 +27,17 @@ enum AppearanceMode: String, CaseIterable, Identifiable, Codable {
 }
 
 enum NowPlayingDisplayStyle: String, CaseIterable, Identifiable, Codable {
-    case vinylDisc
+    case toffeeMascot
     case albumArtwork
+    case vinylDisc
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .vinylDisc: return "Vinyl Record"
+        case .toffeeMascot: return "Singing Toffee"
         case .albumArtwork: return "Album Sleeve"
+        case .vinylDisc: return "Vinyl Record"
         }
     }
 }
@@ -46,12 +48,12 @@ enum NowPlayingDisplayStyle: String, CaseIterable, Identifiable, Codable {
 final class UserPreferences {
     private enum Keys {
         static let appearanceMode = "toffee.appearanceMode"
-        static let nowPlayingStyle = "toffee.nowPlayingStyle"
+        static let nowPlayingStyle = "toffee.nowPlayingStyle.v2"
         static let hapticsEnabled = "toffee.hapticsEnabled"
         static let showRecentlyPlayed = "toffee.showRecentlyPlayed"
         static let showFavouriteTracks = "toffee.showFavouriteTracks"
         static let liveActivityEnabled = "toffee.customLiveActivityBannerEnabled"
-        static let mascotMode = "toffee.mascotMode"
+        static let mascotMode = "toffee.mascotMode.v2"
         static let searchHistory = "toffee.searchHistory"
     }
 
@@ -103,7 +105,7 @@ final class UserPreferences {
            let parsedStyle = NowPlayingDisplayStyle(rawValue: rawStyle) {
             self.nowPlayingStyle = parsedStyle
         } else {
-            self.nowPlayingStyle = .vinylDisc
+            self.nowPlayingStyle = .toffeeMascot
         }
 
         if defaults.object(forKey: Keys.hapticsEnabled) != nil {
@@ -134,7 +136,7 @@ final class UserPreferences {
            let parsedMascot = ToffeeMascotMode(rawValue: rawMascotMode) {
             self.mascotMode = parsedMascot
         } else {
-            self.mascotMode = .automatic
+            self.mascotMode = .singing
         }
 
         self.searchHistory = defaults.stringArray(forKey: Keys.searchHistory) ?? []

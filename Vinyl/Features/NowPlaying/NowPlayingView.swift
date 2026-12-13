@@ -71,17 +71,23 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            // Minimal toggle between Vinyl Disc & Large Album Sleeve
+            // Minimal toggle between Singing Toffee, Album Sleeve & Vinyl Disc
             Button {
                 withAnimation(.easeInOut(duration: 0.25)) {
-                    preferences.nowPlayingStyle =
-                        preferences.nowPlayingStyle == .vinylDisc ? .albumArtwork : .vinylDisc
+                    switch preferences.nowPlayingStyle {
+                    case .toffeeMascot:
+                        preferences.nowPlayingStyle = .albumArtwork
+                    case .albumArtwork:
+                        preferences.nowPlayingStyle = .vinylDisc
+                    case .vinylDisc:
+                        preferences.nowPlayingStyle = .toffeeMascot
+                    }
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: preferences.nowPlayingStyle == .vinylDisc ? "opticaldisc" : "square.inset.filled")
+                    Image(systemName: styleIconName(preferences.nowPlayingStyle))
                         .font(.caption)
-                    Text(preferences.nowPlayingStyle == .vinylDisc ? "VINYL" : "SLEEVE")
+                    Text(styleLabel(preferences.nowPlayingStyle))
                         .font(ToffeeTypography.microLabel)
                         .tracking(1.4)
                 }
@@ -119,7 +125,44 @@ struct NowPlayingView: View {
             let stageSize = max(210, maxSide)
 
             Group {
-                if preferences.nowPlayingStyle == .vinylDisc {
+                switch preferences.nowPlayingStyle {
+                case .toffeeMascot:
+                    ZStack(alignment: .bottomTrailing) {
+                        ZStack {
+                            Circle()
+                                .fill(ToffeeTheme.Colors.cardSurface)
+                                .frame(width: stageSize * 0.90, height: stageSize * 0.90)
+                                .overlay {
+                                    Circle()
+                                        .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
+                                }
+                                .shadow(color: .black.opacity(isPlaying ? 0.12 : 0.06), radius: isPlaying ? 18 : 8, y: 6)
+
+                            ToffeeRiveMascotView(
+                                snapshot: viewModel.snapshot,
+                                preferredMode: preferences.mascotMode == .automatic ? .singing : preferences.mascotMode,
+                                context: .standard,
+                                size: stageSize * 0.84,
+                                fallbackStyle: .hero(size: stageSize * 0.84, includeWordmark: false)
+                            )
+                        }
+
+                        if let track {
+                            ArtworkView(
+                                artwork: track.artwork,
+                                mediaPersistentID: track.mediaPersistentID,
+                                localArtworkFileName: track.localArtworkFileName,
+                                title: track.title,
+                                size: 68,
+                                cornerRadius: ToffeeTheme.Radius.md,
+                                showVinylPlaceholder: true
+                            )
+                            .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                            .offset(x: -4, y: -4)
+                        }
+                    }
+                    .frame(width: stageSize, height: stageSize)
+                case .vinylDisc:
                     VinylDiscView(
                         artwork: track?.artwork,
                         mediaPersistentID: track?.mediaPersistentID,
@@ -130,7 +173,7 @@ struct NowPlayingView: View {
                         diameter: stageSize,
                         showTonearm: true
                     )
-                } else {
+                case .albumArtwork:
                     ArtworkView(
                         artwork: track?.artwork,
                         mediaPersistentID: track?.mediaPersistentID,
@@ -307,6 +350,22 @@ struct NowPlayingView: View {
             }
             .accessibilityLabel("Repeat mode")
             .accessibilityValue(snapshot.repeatMode.rawValue)
+        }
+    }
+
+    private func styleIconName(_ style: NowPlayingDisplayStyle) -> String {
+        switch style {
+        case .toffeeMascot: return "music.mic"
+        case .albumArtwork: return "square.inset.filled"
+        case .vinylDisc: return "opticaldisc"
+        }
+    }
+
+    private func styleLabel(_ style: NowPlayingDisplayStyle) -> String {
+        switch style {
+        case .toffeeMascot: return "TOFFEE"
+        case .albumArtwork: return "SLEEVE"
+        case .vinylDisc: return "VINYL"
         }
     }
 
