@@ -84,9 +84,25 @@ struct WidgetAlbumSleeveView: View {
     var cornerRadius: CGFloat = 12
     var showCompanionBadge: Bool = true
     var preferSingingMascot: Bool = true
+    var frameIndex: Int = 0
 
     private var mascotImageName: String {
-        preferSingingMascot ? "ToffeeSinging" : "ToffeeMascot"
+        if preferSingingMascot {
+            return frameIndex.isMultiple(of: 2) ? "ToffeeSinging" : "ToffeeMascot"
+        }
+        return "ToffeeMascot"
+    }
+
+    private var grooveTiltDegrees: Double {
+        switch frameIndex % 4 {
+        case 1: return 4.0
+        case 3: return -4.0
+        default: return 0.0
+        }
+    }
+
+    private var grooveLiftOffset: CGFloat {
+        frameIndex.isMultiple(of: 2) ? -1.5 : 1.0
     }
 
     var body: some View {
@@ -105,6 +121,9 @@ struct WidgetAlbumSleeveView: View {
                             .resizable()
                             .scaledToFit()
                             .padding(size * 0.04)
+                            .rotationEffect(.degrees(grooveTiltDegrees), anchor: .bottom)
+                            .offset(y: grooveLiftOffset)
+                            .animation(.spring(response: 0.45, dampingFraction: 0.72), value: frameIndex)
                     }
                 }
             }
@@ -124,6 +143,9 @@ struct WidgetAlbumSleeveView: View {
                     .scaledToFit()
                     .padding(3)
                     .frame(width: max(26, size * 0.40), height: max(26, size * 0.40))
+                    .rotationEffect(.degrees(grooveTiltDegrees), anchor: .bottom)
+                    .offset(y: grooveLiftOffset)
+                    .animation(.spring(response: 0.45, dampingFraction: 0.72), value: frameIndex)
                     .background(
                         colorScheme == .dark ? Color(red: 0.11, green: 0.11, blue: 0.11) : Color(red: 0.980, green: 0.969, blue: 0.945),
                         in: Circle()

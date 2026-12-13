@@ -5,6 +5,7 @@ struct VinylTimelineEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetPlaybackSnapshot
     let artworkData: Data?
+    var mascotFrameIndex: Int = 0
 }
 
 struct VinylTimelineProvider: TimelineProvider {
@@ -33,14 +34,39 @@ struct VinylTimelineProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (VinylTimelineEntry) -> Void) {
         let snapshot = store.loadSnapshot()
         let artwork = store.loadArtworkData(for: snapshot)
-        completion(VinylTimelineEntry(date: .now, snapshot: snapshot, artworkData: artwork))
+        completion(VinylTimelineEntry(date: .now, snapshot: snapshot, artworkData: artwork, mascotFrameIndex: 0))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<VinylTimelineEntry>) -> Void) {
         let snapshot = store.loadSnapshot()
         let artwork = store.loadArtworkData(for: snapshot)
-        let entry = VinylTimelineEntry(date: .now, snapshot: snapshot, artworkData: artwork)
-        completion(Timeline(entries: [entry], policy: .never))
+        let now = Date()
+
+        // Generate timeline frames so Toffee alternates singing & grooving poses across
+        // supported WidgetKit snapshot refreshes (and springs immediately on button taps).
+        let stepSeconds: TimeInterval = 5
+        let entries: [VinylTimelineEntry] = (0..<24).map { step in
+            let frameSnapshot = WidgetPlaybackSnapshot(
+                trackID: snapshot.trackID,
+                title: snapshot.title,
+                artist: snapshot.artist,
+                albumTitle: snapshot.albumTitle,
+                isPlaying: snapshot.isPlaying,
+                duration: snapshot.duration,
+                elapsedTime: snapshot.isPlaying && snapshot.duration > 0
+                    ? min(snapshot.duration, snapshot.elapsedTime + Double(step) * stepSeconds)
+                    : snapshot.elapsedTime,
+                artworkFileName: snapshot.artworkFileName,
+                updatedAt: snapshot.updatedAt
+            )
+            return VinylTimelineEntry(
+                date: now.addingTimeInterval(Double(step) * stepSeconds),
+                snapshot: frameSnapshot,
+                artworkData: artwork,
+                mascotFrameIndex: step
+            )
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 }
 

@@ -30,7 +30,7 @@ struct ToffeeMascotView: View {
                 }
             }
             .frame(width: size, height: size)
-            .background(ToffeeTheme.Colors.surfaceElevated)
+            .background(ToffeeTheme.Colors.elevatedSurface)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
@@ -45,7 +45,7 @@ struct ToffeeMascotView: View {
                 .scaledToFit()
                 .padding(size * 0.08)
                 .frame(width: size, height: size)
-                .background(ToffeeTheme.Colors.surfaceElevated)
+                .background(ToffeeTheme.Colors.elevatedSurface)
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
@@ -60,7 +60,7 @@ struct ToffeeMascotView: View {
                     .scaledToFit()
                     .padding(10)
                     .frame(width: 96, height: 96)
-                    .background(ToffeeTheme.Colors.surfaceElevated)
+                    .background(ToffeeTheme.Colors.elevatedSurface)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)

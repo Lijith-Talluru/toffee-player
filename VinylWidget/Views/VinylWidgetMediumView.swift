@@ -13,7 +13,8 @@ struct VinylWidgetMediumView: View {
                 size: 110,
                 cornerRadius: 14,
                 showCompanionBadge: true,
-                preferSingingMascot: true
+                preferSingingMascot: true,
+                frameIndex: entry.mascotFrameIndex
             )
 
             VStack(alignment: .leading, spacing: 6) {

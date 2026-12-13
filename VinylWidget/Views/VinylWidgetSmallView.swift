@@ -14,7 +14,8 @@ struct VinylWidgetSmallView: View {
                     size: 56,
                     cornerRadius: 12,
                     showCompanionBadge: true,
-                    preferSingingMascot: true
+                    preferSingingMascot: true,
+                    frameIndex: entry.mascotFrameIndex
                 )
 
                 Spacer(minLength: 2)
