@@ -20,9 +20,7 @@ struct VinylApp: App {
                     await activity.end(nil, dismissalPolicy: .immediate)
                 }
             }
-            OfflineMusicLibrary.shared.seedFavoritePlaylistsIfNeeded()
-            await OfflineMusicLibrary.shared.importBundledHindiCollectionIfNeeded()
-            _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
+            await OfflineMusicLibrary.shared.prepareLibrary()
         }
     }
 

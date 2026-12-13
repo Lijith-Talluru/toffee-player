@@ -8,9 +8,7 @@ import MusicKit
 @MainActor
 final class LiveMusicService: MusicServicing {
     private func prepareOfflineStore() async {
-        OfflineMusicLibrary.shared.seedFavoritePlaylistsIfNeeded()
-        await OfflineMusicLibrary.shared.importBundledHindiCollectionIfNeeded()
-        _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
+        await OfflineMusicLibrary.shared.prepareLibrary()
     }
 
     func fetchRecentlyPlayed() async throws -> [TrackItem] {

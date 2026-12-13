@@ -582,9 +582,7 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
     }
 
     private func startOfflineQueueForIntent(preferredTrackID: String?, startingOffset: Int = 0) async throws -> Bool {
-        OfflineMusicLibrary.shared.seedFavoritePlaylistsIfNeeded()
-        await OfflineMusicLibrary.shared.importBundledHindiCollectionIfNeeded()
-        _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
+        await OfflineMusicLibrary.shared.prepareLibrary()
 
         let offlineTracks = OfflineMusicLibrary.shared.fetchPlayableTracks()
         guard !offlineTracks.isEmpty else { return false }

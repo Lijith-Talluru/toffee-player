@@ -38,8 +38,30 @@ final class OfflineMusicLibrary {
     ]
 
     private let fileManager = FileManager.default
+    private var activePreparationTask: Task<Void, Never>?
+    private var isScanningDocuments = false
 
     private init() {}
+
+    /// Single-flight startup & refresh coordinator preventing concurrent imports from
+    /// creating duplicate track copies when multiple views load simultaneously.
+    func prepareLibrary(in context: ModelContext? = nil) async {
+        if let existingTask = activePreparationTask {
+            await existingTask.value
+            return
+        }
+
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let task = Task { @MainActor in
+            seedFavoritePlaylistsIfNeeded(in: targetContext)
+            await importBundledHindiCollectionIfNeeded(in: targetContext)
+            _ = await scanDocumentsFolder(in: targetContext)
+            deduplicateOfflineTracks(in: targetContext)
+        }
+        activePreparationTask = task
+        await task.value
+        activePreparationTask = nil
+    }
 
     // MARK: - Storage Locations
 
@@ -106,6 +128,10 @@ final class OfflineMusicLibrary {
     /// indexes existing tracks in `OfflineMusic`, and reconciles any unlinked playlist placeholders.
     @discardableResult
     func scanDocumentsFolder(in context: ModelContext? = nil) async -> [OfflineTrack] {
+        guard !isScanningDocuments else { return [] }
+        isScanningDocuments = true
+        defer { isScanningDocuments = false }
+
         let targetContext = context ?? PersistenceController.shared.mainContext
         try? ensureDirectories()
 
@@ -494,9 +520,18 @@ final class OfflineMusicLibrary {
             guard Self.supportedExtensions.contains(ext) else { continue }
             guard let spec = Self.curatedMetadata(forBundledFileName: fileURL.lastPathComponent) else { continue }
 
+            // Refresh existing tracks in context so already-imported songs aren't copied again.
+            let currentTracks = (try? targetContext.fetch(FetchDescriptor<OfflineTrack>())) ?? existingTracks
+            if let existingPlayable = currentTracks.first(where: {
+                $0.isAudioAvailable && Self.normalize($0.title) == Self.normalize(spec.title)
+            }) {
+                importedPairs.append((spec.sortOrder, existingPlayable))
+                continue
+            }
+
             let stem = sanitizeFileStem(spec.title)
-            let destFileName = existingTracks.first(where: { $0.fileName == fileURL.lastPathComponent })?.fileName
-                ?? uniqueFileName(stem: stem, ext: ext)
+            let destFileName = currentTracks.first(where: { $0.fileName == fileURL.lastPathComponent })?.fileName
+                ?? "\(stem).\(ext)"
             let destURL = Self.audioFileURL(for: destFileName)
 
             if !fileManager.fileExists(atPath: destURL.path) {
@@ -515,7 +550,7 @@ final class OfflineMusicLibrary {
                 ? extracted.artist
                 : spec.artist
 
-            if let placeholder = existingTracks.first(where: { track in
+            if let placeholder = currentTracks.first(where: { track in
                 spec.legacyTitles.contains(where: { track.title.lowercased().contains($0) })
             }) {
                 placeholder.title = spec.title
@@ -579,6 +614,90 @@ final class OfflineMusicLibrary {
 
         try? targetContext.save()
         defaults.set(true, forKey: importKey)
+    }
+
+    /// Removes duplicate `OfflineTrack` records (same song imported multiple times or `-2`/`-3` copies)
+    /// and duplicate `LocalPlaylistTrack` rows while keeping play history and clean files intact.
+    func deduplicateOfflineTracks(in context: ModelContext? = nil) {
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let tracks = (try? targetContext.fetch(FetchDescriptor<OfflineTrack>())) ?? []
+        let playable = tracks.filter(\.isAudioAvailable)
+        let grouped = Dictionary(grouping: playable) { track in
+            "\(Self.normalize(track.title))|\(Self.normalize(track.artistName))|\(Int(track.duration.rounded()))"
+        }
+
+        var remappedKeys: [String: OfflineTrack] = [:]
+        var keeperArtworkFiles = Set<String>()
+        var didMutate = false
+
+        for (_, group) in grouped {
+            guard group.count > 1 else {
+                if let only = group.first, let art = only.artworkFileName {
+                    keeperArtworkFiles.insert(art)
+                }
+                continue
+            }
+
+            let sorted = group.sorted { lhs, rhs in
+                if lhs.playCount != rhs.playCount { return lhs.playCount > rhs.playCount }
+                if lhs.fileName.count != rhs.fileName.count { return lhs.fileName.count < rhs.fileName.count }
+                return lhs.addedAt < rhs.addedAt
+            }
+
+            let keeper = sorted[0]
+            keeper.playCount = max(keeper.playCount, group.map(\.playCount).max() ?? 0)
+            keeper.isFavourite = group.contains(where: \.isFavourite)
+            if let art = keeper.artworkFileName ?? group.compactMap(\.artworkFileName).first {
+                keeper.artworkFileName = art
+                keeperArtworkFiles.insert(art)
+            }
+
+            for duplicate in sorted.dropFirst() {
+                remappedKeys[duplicate.trackKey] = keeper
+                if duplicate.fileName != keeper.fileName, !duplicate.fileName.isEmpty {
+                    try? fileManager.removeItem(at: Self.audioFileURL(for: duplicate.fileName))
+                }
+                if let art = duplicate.artworkFileName, !keeperArtworkFiles.contains(art) {
+                    try? fileManager.removeItem(at: Self.artworkFileURL(for: art))
+                }
+                targetContext.delete(duplicate)
+                didMutate = true
+            }
+        }
+
+        // Clean any playlist entries referencing removed duplicates or repeated inside the same playlist
+        let playlists = (try? targetContext.fetch(FetchDescriptor<LocalPlaylist>())) ?? []
+        for playlist in playlists {
+            var seenKeys = Set<String>()
+            var cleanedOrder: [LocalPlaylistTrack] = []
+            for entry in playlist.sortedTracks {
+                if let keeper = remappedKeys[entry.musicItemID] {
+                    entry.musicItemID = keeper.trackKey
+                    entry.title = keeper.title
+                    entry.artistName = keeper.artistName
+                    entry.albumTitle = keeper.albumTitle
+                    entry.duration = keeper.duration
+                    entry.localAudioFileName = keeper.fileName
+                    entry.localArtworkFileName = keeper.artworkFileName
+                    didMutate = true
+                }
+                let dedupKey = entry.musicItemID
+                if seenKeys.insert(dedupKey).inserted {
+                    cleanedOrder.append(entry)
+                } else {
+                    playlist.tracks.removeAll { $0.id == entry.id }
+                    targetContext.delete(entry)
+                    didMutate = true
+                }
+            }
+            for (index, item) in cleanedOrder.enumerated() {
+                item.sortOrder = index
+            }
+        }
+
+        if didMutate {
+            try? targetContext.save()
+        }
     }
 
     /// Directly attaches a picked local audio file to a specific placeholder `OfflineTrack`

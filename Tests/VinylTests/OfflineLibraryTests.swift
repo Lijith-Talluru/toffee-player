@@ -76,6 +76,52 @@ final class OfflineLibraryTests: XCTestCase {
         ])
     }
 
+    func testDeduplicateOfflineTracksRemovesDuplicatesAndUpdatesPlaylists() throws {
+        let container = try PersistenceController.makeContainer(inMemory: true)
+        let context = container.mainContext
+
+        let original = OfflineTrack(
+            title: "Bairan",
+            artistName: "Banjaare",
+            albumTitle: "Bairan",
+            duration: 150,
+            fileName: "Bairan.mp3",
+            playCount: 3
+        )
+        let dup1 = OfflineTrack(
+            title: "Bairan",
+            artistName: "Banjaare",
+            albumTitle: "Bairan",
+            duration: 150,
+            fileName: "Bairan-2.mp3",
+            playCount: 0
+        )
+        let dup2 = OfflineTrack(
+            title: "Bairan",
+            artistName: "Banjaare",
+            albumTitle: "Bairan",
+            duration: 150,
+            fileName: "Bairan-3.mp3",
+            playCount: 0
+        )
+        context.insert(original)
+        context.insert(dup1)
+        context.insert(dup2)
+
+        let playlist = LocalPlaylist(name: "Hindi")
+        context.insert(playlist)
+        playlist.tracks.append(LocalPlaylistTrack(musicItemID: original.trackKey, title: "Bairan", artistName: "Banjaare", sortOrder: 0, playlist: playlist))
+        playlist.tracks.append(LocalPlaylistTrack(musicItemID: dup1.trackKey, title: "Bairan", artistName: "Banjaare", sortOrder: 1, playlist: playlist))
+        try context.save()
+
+        OfflineMusicLibrary.shared.deduplicateOfflineTracks(in: context)
+
+        let remaining = try context.fetch(FetchDescriptor<OfflineTrack>())
+        XCTAssertEqual(remaining.count, 1)
+        XCTAssertEqual(remaining.first?.fileName, "Bairan.mp3")
+        XCTAssertEqual(playlist.sortedTracks.count, 1)
+    }
+
     func testStarterPlaylistLinksAvailableOfflineTrackAndCreatesPlaceholders() throws {
         let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext
