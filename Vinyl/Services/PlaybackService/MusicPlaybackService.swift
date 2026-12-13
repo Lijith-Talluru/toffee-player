@@ -770,7 +770,7 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
         timeUpdateTask = nil
     }
 
-    private func mapQueueEntry(_ entry: MusicPlayer.Queue.Entry?) -> TrackItem? {
+    private func mapQueueEntry(_ entry: MusicKit.MusicPlayer.Queue.Entry?) -> TrackItem? {
         guard let entry else { return nil }
         if let item = entry.item {
             switch item {
@@ -801,7 +801,7 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
         )
     }
 
-    private func mapPlaybackStatus(_ status: MusicPlayer.PlaybackStatus) -> PlaybackStatus {
+    private func mapPlaybackStatus(_ status: MusicKit.MusicPlayer.PlaybackStatus) -> PlaybackStatus {
         switch status {
         case .stopped: return .stopped
         case .playing: return .playing
@@ -812,7 +812,7 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
         }
     }
 
-    private func mapRepeatMode(_ mode: MusicPlayer.RepeatMode?) -> PlaybackRepeatMode {
+    private func mapRepeatMode(_ mode: MusicKit.MusicPlayer.RepeatMode?) -> PlaybackRepeatMode {
         switch mode {
         case .all: return .all
         case .one: return .one

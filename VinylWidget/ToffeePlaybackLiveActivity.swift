@@ -27,8 +27,8 @@ struct ToffeePlaybackLiveActivity: Widget {
                         Image("ToffeeMascot")
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 24, height: 24)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .frame(width: 28, height: 28)
+                            .clipShape(Circle())
                     }
                 }
 
@@ -78,9 +78,16 @@ struct ToffeePlaybackLiveActivity: Widget {
             } compactLeading: {
                 LiveActivityArtworkView(artworkFileName: context.state.artworkFileName, size: 22, cornerRadius: 11)
             } compactTrailing: {
-                Image(systemName: context.state.isPlaying ? "waveform" : "pause.fill")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color(red: 0.902, green: 0.831, blue: 0.737))
+                HStack(spacing: 4) {
+                    Image("ToffeeMascot")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 20, height: 20)
+                        .clipShape(Circle())
+                    Image(systemName: context.state.isPlaying ? "waveform" : "pause.fill")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color(red: 0.902, green: 0.831, blue: 0.737))
+                }
             } minimal: {
                 Image("ToffeeMascot")
                     .resizable()
