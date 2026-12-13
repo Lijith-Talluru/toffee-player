@@ -10,6 +10,7 @@ struct ArtistsListView: View {
                     ArtworkView(
                         artwork: artist.artwork,
                         mediaPersistentID: artist.mediaPersistentID,
+                        localArtworkFileName: artist.localArtworkFileName,
                         title: artist.name,
                         size: 48,
                         cornerRadius: 24,

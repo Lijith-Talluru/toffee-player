@@ -6,6 +6,8 @@ struct HomeView: View {
     @Bindable var preferences: UserPreferences
     @Query(sort: \LocalPlaylist.updatedAt, order: .reverse) private var localPlaylists: [LocalPlaylist]
 
+    @State private var isShowingOfflineManager = false
+
     let onOpenNowPlaying: () -> Void
     let onOpenLocalPlaylist: (LocalPlaylist) -> Void
     let onOpenSearchTab: () -> Void
@@ -78,6 +80,11 @@ struct HomeView: View {
             .task {
                 await viewModel.loadDashboard()
             }
+            .sheet(isPresented: $isShowingOfflineManager) {
+                OfflineMusicManagerSheet {
+                    Task { await viewModel.loadDashboard() }
+                }
+            }
         }
     }
 
@@ -95,18 +102,35 @@ struct HomeView: View {
 
             Spacer()
 
-            Button(action: onOpenSearchTab) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(ToffeeTheme.Colors.primaryText)
-                    .frame(width: 40, height: 40)
-                    .background(ToffeeTheme.Colors.cardSurface, in: RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
-                            .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
-                    }
+            HStack(spacing: ToffeeTheme.Spacing.sm) {
+                Button {
+                    isShowingOfflineManager = true
+                } label: {
+                    Image(systemName: "arrow.down.circle")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(ToffeeTheme.Colors.primaryText)
+                        .frame(width: 40, height: 40)
+                        .background(ToffeeTheme.Colors.cardSurface, in: RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                                .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
+                        }
+                }
+                .accessibilityLabel("Import or download offline music")
+
+                Button(action: onOpenSearchTab) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(ToffeeTheme.Colors.primaryText)
+                        .frame(width: 40, height: 40)
+                        .background(ToffeeTheme.Colors.cardSurface, in: RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                                .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
+                        }
+                }
+                .accessibilityLabel("Search library")
             }
-            .accessibilityLabel("Search library")
         }
         .padding(.top, ToffeeTheme.Spacing.xs)
     }
@@ -162,11 +186,11 @@ struct HomeView: View {
                         .tracking(1.4)
                         .foregroundStyle(ToffeeTheme.Colors.accent)
 
-                    Text("Quiet Shelf Ready")
+                    Text("Offline Shelf Ready")
                         .font(ToffeeTypography.sectionTitle)
                         .foregroundStyle(ToffeeTheme.Colors.primaryText)
 
-                    Text("Pick any song below or open your library.")
+                    Text("Import MP3/M4A files, direct links, or your favorite tracklist.")
                         .font(ToffeeTypography.caption)
                         .foregroundStyle(ToffeeTheme.Colors.secondaryText)
                         .lineLimit(2)
@@ -188,6 +212,8 @@ struct HomeView: View {
         .onTapGesture {
             if track != nil {
                 onOpenNowPlaying()
+            } else if viewModel.favouriteSongs.isEmpty {
+                isShowingOfflineManager = true
             } else {
                 onOpenLibraryTab()
             }
@@ -271,21 +297,24 @@ struct HomeView: View {
 
     private var emptyLibraryState: some View {
         VStack(spacing: ToffeeTheme.Spacing.md) {
-            Text("Your Shelf Is Quiet")
+            Text("Your Shelf Is Ready For Offline Music")
                 .font(ToffeeTypography.sectionTitle)
                 .foregroundStyle(ToffeeTheme.Colors.primaryText)
-            Text("Songs, albums, and playlists downloaded to your iPhone Music library appear here. You can also create custom Toffee playlists in Library.")
+                .multilineTextAlignment(.center)
+            Text("Import MP3, M4A, FLAC, or WAV files from Files / iCloud Drive, download direct audio links, or paste your favorite tracklist to build starter playlists.")
                 .font(ToffeeTypography.caption)
                 .foregroundStyle(ToffeeTheme.Colors.secondaryText)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, ToffeeTheme.Spacing.sm)
 
-            Button("Browse Library", action: onOpenLibraryTab)
-                .font(ToffeeTypography.trackTitle)
-                .foregroundStyle(ToffeeTheme.Colors.accentContrast)
-                .padding(.horizontal, ToffeeTheme.Spacing.lg)
-                .padding(.vertical, 10)
-                .background(ToffeeTheme.Colors.accent, in: Capsule())
+            Button("Add Offline Music") {
+                isShowingOfflineManager = true
+            }
+            .font(ToffeeTypography.trackTitle)
+            .foregroundStyle(ToffeeTheme.Colors.accentContrast)
+            .padding(.horizontal, ToffeeTheme.Spacing.lg)
+            .padding(.vertical, 10)
+            .background(ToffeeTheme.Colors.accent, in: Capsule())
         }
         .frame(maxWidth: .infinity)
         .padding(ToffeeTheme.Spacing.lg)
@@ -310,6 +339,7 @@ private struct HomeTrackCard: View {
                 ArtworkView(
                     artwork: track.artwork,
                     mediaPersistentID: track.mediaPersistentID,
+                    localArtworkFileName: track.localArtworkFileName,
                     title: track.title,
                     size: 144,
                     cornerRadius: ToffeeTheme.Radius.md
@@ -339,6 +369,7 @@ private struct HomeAlbumCard: View {
             ArtworkView(
                 artwork: album.artwork,
                 mediaPersistentID: album.mediaPersistentID,
+                localArtworkFileName: album.localArtworkFileName,
                 title: album.title,
                 size: 152,
                 cornerRadius: ToffeeTheme.Radius.md

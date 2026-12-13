@@ -50,7 +50,7 @@ final class UserPreferences {
         static let hapticsEnabled = "toffee.hapticsEnabled"
         static let showRecentlyPlayed = "toffee.showRecentlyPlayed"
         static let showFavouriteTracks = "toffee.showFavouriteTracks"
-        static let liveActivityEnabled = "toffee.liveActivityEnabled"
+        static let liveActivityEnabled = "toffee.customLiveActivityBannerEnabled"
         static let mascotMode = "toffee.mascotMode"
         static let searchHistory = "toffee.searchHistory"
     }
@@ -127,7 +127,7 @@ final class UserPreferences {
         if defaults.object(forKey: Keys.liveActivityEnabled) != nil {
             self.liveActivityEnabled = defaults.bool(forKey: Keys.liveActivityEnabled)
         } else {
-            self.liveActivityEnabled = true
+            self.liveActivityEnabled = false
         }
 
         if let rawMascotMode = defaults.string(forKey: Keys.mascotMode),

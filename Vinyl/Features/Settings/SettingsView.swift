@@ -6,6 +6,7 @@ struct SettingsView: View {
     let musicService: any MusicServicing
 
     @State private var isShowingDiagnostics = false
+    @State private var isShowingOfflineManager = false
 
     private var appVersionText: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
@@ -44,15 +45,28 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Dynamic Island Live Activity", isOn: $preferences.liveActivityEnabled)
+                    Toggle("Custom Lock Screen Banner", isOn: $preferences.liveActivityEnabled)
                         .tint(ToffeeTheme.Colors.accent)
                 } header: {
-                    Text("Apple Ecosystem")
+                    Text("Lock Screen & Dynamic Island")
                 } footer: {
-                    Text("Assign Toffee Player actions (Play/Pause, Next, Previous, Shuffle, Repeat, Play Playlist) to your iPhone Action Button in Settings → Action Button → Shortcut → Toffee Player.")
+                    Text("Keep this OFF (Recommended) for a single native Toffee Player Lock Screen player and automatic Dynamic Island pill that closes with the app. Assign Action Button actions in Settings → Action Button → Shortcut → Toffee Player.")
                 }
 
-                Section("Audio & Library") {
+                Section("Audio & Offline Library") {
+                    Button {
+                        isShowingOfflineManager = true
+                    } label: {
+                        HStack {
+                            Label("Offline Music Manager", systemImage: "arrow.down.circle")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(ToffeeTheme.Colors.tertiaryText)
+                        }
+                    }
+                    .foregroundStyle(ToffeeTheme.Colors.primaryText)
+
                     Button {
                         isShowingDiagnostics = true
                     } label: {
@@ -92,7 +106,7 @@ struct SettingsView: View {
                                 .foregroundStyle(ToffeeTheme.Colors.secondaryText)
                         }
 
-                        Text("A quiet, matte monochromatic Apple Music player crafted for personal listening.")
+                        Text("A quiet, matte monochromatic offline music player crafted for personal listening.")
                             .font(ToffeeTypography.caption)
                             .foregroundStyle(ToffeeTheme.Colors.secondaryText)
                             .multilineTextAlignment(.center)
@@ -110,6 +124,9 @@ struct SettingsView: View {
                     authService: authService,
                     musicService: musicService
                 )
+            }
+            .sheet(isPresented: $isShowingOfflineManager) {
+                OfflineMusicManagerSheet()
             }
         }
     }

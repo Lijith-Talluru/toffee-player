@@ -41,7 +41,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.personal.vinyl.player
-        PRODUCT_NAME: Vinyl
+        PRODUCT_NAME: "Toffee Player"
+        PRODUCT_MODULE_NAME: Vinyl
         INFOPLIST_FILE: Vinyl/Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -106,7 +107,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.personal.vinyl.player.tests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Vinyl.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Vinyl"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Toffee Player.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Toffee Player"
         BUNDLE_LOADER: "$(TEST_HOST)"
     dependencies:
       - target: Vinyl

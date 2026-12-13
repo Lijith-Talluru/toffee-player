@@ -19,6 +19,7 @@ struct TrackRowView: View {
                     ArtworkView(
                         artwork: track.artwork,
                         mediaPersistentID: track.mediaPersistentID,
+                        localArtworkFileName: track.localArtworkFileName,
                         title: track.title,
                         size: 48,
                         cornerRadius: ToffeeTheme.Radius.sm

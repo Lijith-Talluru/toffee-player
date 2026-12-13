@@ -1,0 +1,776 @@
+import AVFoundation
+import Foundation
+@preconcurrency import SwiftData
+import UIKit
+
+enum OfflineMusicError: LocalizedError, Sendable {
+    case invalidURL
+    case unsupportedAudioFormat
+    case downloadNotAudioFile(String)
+    case downloadFailed(String)
+    case emptyTrackList
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL:
+            return "Enter a valid http or https link to an audio file (.mp3, .m4a, .flac, .wav)."
+        case .unsupportedAudioFormat:
+            return "Unsupported audio format. Please use MP3, M4A, AAC, FLAC, ALAC, or WAV files."
+        case .downloadNotAudioFile(let mime):
+            return "This link returned '\(mime)' instead of a direct audio file. Please export or save the .mp3 / .m4a file in the Files app and tap Import Audio Files."
+        case .downloadFailed(let detail):
+            return "Download failed: \(detail)"
+        case .emptyTrackList:
+            return "Paste at least one song title (for example: Artist - Song Title)."
+        }
+    }
+}
+
+/// Manages Toffee Player's private offline music folder (`Documents/OfflineMusic`),
+/// artwork cache (`Documents/OfflineMusicArtwork`), metadata extraction, file/folder import,
+/// direct audio URL downloading, and starter playlist creation.
+@MainActor
+final class OfflineMusicLibrary {
+    static let shared = OfflineMusicLibrary()
+
+    static let supportedExtensions: Set<String> = [
+        "mp3", "m4a", "aac", "wav", "flac", "alac", "aiff", "aif", "caf",
+    ]
+
+    private let fileManager = FileManager.default
+
+    private init() {}
+
+    // MARK: - Storage Locations
+
+    static func documentsDirectoryURL() -> URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+    }
+
+    static func audioDirectoryURL() -> URL {
+        documentsDirectoryURL().appendingPathComponent("OfflineMusic", isDirectory: true)
+    }
+
+    static func artworkDirectoryURL() -> URL {
+        documentsDirectoryURL().appendingPathComponent("OfflineMusicArtwork", isDirectory: true)
+    }
+
+    static func audioFileURL(for fileName: String) -> URL {
+        audioDirectoryURL().appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    static func artworkFileURL(for fileName: String) -> URL {
+        artworkDirectoryURL().appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    static func artworkImage(forFileName fileName: String) -> UIImage? {
+        let url = artworkFileURL(forFileName: fileName)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return UIImage(data: data)
+    }
+
+    static func artworkJPEGData(forFileName fileName: String) -> Data? {
+        try? Data(contentsOf: artworkFileURL(forFileName: fileName))
+    }
+
+    static func resolvePlaybackMetadata(
+        forTrackID trackID: String,
+        fallbackAudioFileName: String?,
+        fallbackArtworkFileName: String?,
+        in context: ModelContext?
+    ) -> (audioFileName: String?, artworkFileName: String?, duration: TimeInterval) {
+        guard trackID.hasPrefix("offline:") else {
+            return (fallbackAudioFileName, fallbackArtworkFileName, 0)
+        }
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let descriptor = FetchDescriptor<OfflineTrack>(predicate: #Predicate { $0.trackKey == trackID })
+        if let matched = try? targetContext.fetch(descriptor).first {
+            return (
+                matched.fileName.isEmpty ? nil : matched.fileName,
+                matched.artworkFileName ?? fallbackArtworkFileName,
+                matched.duration
+            )
+        }
+        return (fallbackAudioFileName, fallbackArtworkFileName, 0)
+    }
+
+    private func ensureDirectories() throws {
+        try fileManager.createDirectory(at: Self.audioDirectoryURL(), withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: Self.artworkDirectoryURL(), withIntermediateDirectories: true)
+    }
+
+    // MARK: - Scanning & Importing
+
+    /// Scans `Documents` and `Documents/Inbox` for audio files dropped via Files or Finder USB sync,
+    /// indexes existing tracks in `OfflineMusic`, and reconciles any unlinked playlist placeholders.
+    @discardableResult
+    func scanDocumentsFolder(in context: ModelContext? = nil) async -> [OfflineTrack] {
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        try? ensureDirectories()
+
+        let existingTracks = (try? targetContext.fetch(FetchDescriptor<OfflineTrack>())) ?? []
+        var knownFiles = Set(existingTracks.map(\.fileName).filter { !$0.isEmpty })
+        var imported: [OfflineTrack] = []
+
+        // 1. Move any audio files dropped directly in Documents/ or Documents/Inbox/ into OfflineMusic/
+        let docsRoot = Self.documentsDirectoryURL()
+        let dropLocations = [
+            docsRoot,
+            docsRoot.appendingPathComponent("Inbox", isDirectory: true),
+        ]
+
+        for folder in dropLocations {
+            guard let items = try? fileManager.contentsOfDirectory(
+                at: folder,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles]
+            ) else {
+                continue
+            }
+
+            for fileURL in items {
+                let ext = fileURL.pathExtension.lowercased()
+                guard Self.supportedExtensions.contains(ext) else { continue }
+                if let track = try? await ingestAudioFile(from: fileURL, moveOriginal: true, sourceURLString: nil, in: targetContext) {
+                    knownFiles.insert(track.fileName)
+                    imported.append(track)
+                }
+            }
+        }
+
+        // 2. Index any unindexed audio files already placed inside Documents/OfflineMusic/
+        if let storedItems = try? fileManager.contentsOfDirectory(
+            at: Self.audioDirectoryURL(),
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) {
+            for fileURL in storedItems {
+                let ext = fileURL.pathExtension.lowercased()
+                guard Self.supportedExtensions.contains(ext) else { continue }
+                let storedName = fileURL.lastPathComponent
+                guard !knownFiles.contains(storedName) else { continue }
+                if let track = try? await registerExistingStoredFile(at: fileURL, sourceURLString: nil, in: targetContext) {
+                    knownFiles.insert(track.fileName)
+                    imported.append(track)
+                }
+            }
+        }
+
+        return imported
+    }
+
+    /// Imports user-picked audio files or folders from the iOS Files picker.
+    func importPickedURLs(_ urls: [URL], in context: ModelContext? = nil) async throws -> [OfflineTrack] {
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        try ensureDirectories()
+
+        var discoveredAudioFiles: [(url: URL, cleanupScopeURL: URL?)] = []
+
+        for pickedURL in urls {
+            let scoped = pickedURL.startAccessingSecurityScopedResource()
+            var isDirectory: ObjCBool = false
+            if fileManager.fileExists(atPath: pickedURL.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                if let enumerator = fileManager.enumerator(
+                    at: pickedURL,
+                    includingPropertiesForKeys: [.isRegularFileKey],
+                    options: [.skipsHiddenFiles]
+                ) {
+                    for case let fileURL as URL in enumerator {
+                        if Self.supportedExtensions.contains(fileURL.pathExtension.lowercased()) {
+                            discoveredAudioFiles.append((fileURL, scoped ? pickedURL : nil))
+                        }
+                    }
+                }
+            } else if Self.supportedExtensions.contains(pickedURL.pathExtension.lowercased()) {
+                discoveredAudioFiles.append((pickedURL, scoped ? pickedURL : nil))
+            } else if scoped {
+                pickedURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        guard !discoveredAudioFiles.isEmpty else {
+            throw OfflineMusicError.unsupportedAudioFormat
+        }
+
+        var imported: [OfflineTrack] = []
+        var activeScopes = Set<URL>()
+        for entry in discoveredAudioFiles {
+            if let scope = entry.cleanupScopeURL {
+                activeScopes.insert(scope)
+            }
+        }
+        defer {
+            for scope in activeScopes {
+                scope.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        for entry in discoveredAudioFiles {
+            let track = try await ingestAudioFile(
+                from: entry.url,
+                moveOriginal: false,
+                sourceURLString: nil,
+                in: targetContext
+            )
+            imported.append(track)
+        }
+
+        return imported
+    }
+
+    /// Downloads a direct DRM-free audio file URL (`.mp3`, `.m4a`, `.flac`, `.wav`) into `Documents/OfflineMusic/`.
+    func downloadAudio(
+        from rawURLString: String,
+        customTitle: String? = nil,
+        customArtist: String? = nil,
+        in context: ModelContext? = nil
+    ) async throws -> OfflineTrack {
+        let trimmed = rawURLString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            throw OfflineMusicError.invalidURL
+        }
+
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        try ensureDirectories()
+
+        let (tempURL, response): (URL, URLResponse)
+        do {
+            (tempURL, response) = try await URLSession.shared.download(from: url)
+        } catch {
+            throw OfflineMusicError.downloadFailed(error.localizedDescription)
+        }
+
+        defer { try? fileManager.removeItem(at: tempURL) }
+
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            throw OfflineMusicError.downloadFailed("HTTP \(code)")
+        }
+
+        let mimeType = (http.mimeType ?? "").lowercased()
+        let pathExt = url.pathExtension.lowercased()
+        let suggestedFilename = response.suggestedFilename ?? ""
+        let suggestedExt = (suggestedFilename as NSString).pathExtension.lowercased()
+        let resolvedExt = inferAudioExtension(mimeType: mimeType, urlExt: pathExt, suggestedExt: suggestedExt)
+
+        if mimeType.contains("text/html") || mimeType.contains("application/xhtml") || resolvedExt == nil {
+            throw OfflineMusicError.downloadNotAudioFile(mimeType.isEmpty ? "non-audio response" : mimeType)
+        }
+
+        let cleanTitle = customTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanArtist = customArtist?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawSuggestedStem = (suggestedFilename as NSString).deletingPathExtension
+        let suggestedStem = (cleanTitle?.isEmpty == false ? cleanTitle : nil)
+            ?? (rawSuggestedStem.isEmpty ? nil : rawSuggestedStem)
+            ?? url.deletingPathExtension().lastPathComponent
+        let baseStem = sanitizeFileStem(suggestedStem.isEmpty ? "Downloaded Track" : suggestedStem)
+        let destinationName = uniqueFileName(stem: baseStem, ext: resolvedExt ?? "mp3")
+        let destinationURL = Self.audioFileURL(for: destinationName)
+
+        try fileManager.moveItem(at: tempURL, to: destinationURL)
+
+        let track = try await registerExistingStoredFile(
+            at: destinationURL,
+            overrideTitle: (cleanTitle?.isEmpty == false ? cleanTitle : nil),
+            overrideArtist: (cleanArtist?.isEmpty == false ? cleanArtist : nil),
+            sourceURLString: trimmed,
+            in: targetContext
+        )
+        return track
+    }
+
+    // MARK: - Favorite Tracklist Starter Playlists
+
+    struct StarterPlaylistSummary {
+        let playlist: LocalPlaylist
+        let totalEntries: Int
+        let linkedPlayableCount: Int
+    }
+
+    /// Parses a newline-separated list of favorite songs (`Artist - Title` or `Title`), creates a
+    /// `LocalPlaylist`, links any matching already-imported offline songs automatically, and adds
+    /// placeholders for remaining songs so importing matching files later links them automatically.
+    func createStarterPlaylist(
+        named name: String,
+        from rawTrackList: String,
+        in context: ModelContext? = nil
+    ) throws -> StarterPlaylistSummary {
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let lines = Self.parseTrackLines(from: rawTrackList)
+        guard !lines.isEmpty else {
+            throw OfflineMusicError.emptyTrackList
+        }
+
+        let cleanPlaylistName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let playlistTitle = cleanPlaylistName.isEmpty ? "My Favorites" : cleanPlaylistName
+        let playlist = LocalPlaylist(
+            name: playlistTitle,
+            summary: "Offline starter mix · \(lines.count) songs"
+        )
+        targetContext.insert(playlist)
+
+        let existingTracks = (try? targetContext.fetch(FetchDescriptor<OfflineTrack>())) ?? []
+        var linkedCount = 0
+
+        for (index, parsed) in lines.enumerated() {
+            if let matched = Self.findBestMatch(title: parsed.title, artist: parsed.artist, in: existingTracks) {
+                let entry = LocalPlaylistTrack(
+                    musicItemID: matched.trackKey,
+                    title: matched.title,
+                    artistName: matched.artistName,
+                    albumTitle: matched.albumTitle,
+                    duration: matched.duration,
+                    localAudioFileName: matched.fileName.isEmpty ? nil : matched.fileName,
+                    localArtworkFileName: matched.artworkFileName,
+                    sortOrder: index,
+                    playlist: playlist
+                )
+                playlist.tracks.append(entry)
+                if matched.isAudioAvailable {
+                    linkedCount += 1
+                }
+            } else {
+                let placeholder = OfflineTrack(
+                    title: parsed.title,
+                    artistName: parsed.artist,
+                    fileName: "",
+                    artworkFileName: nil
+                )
+                targetContext.insert(placeholder)
+                let entry = LocalPlaylistTrack(
+                    musicItemID: placeholder.trackKey,
+                    title: placeholder.title,
+                    artistName: placeholder.artistName,
+                    sortOrder: index,
+                    playlist: playlist
+                )
+                playlist.tracks.append(entry)
+            }
+        }
+
+        try targetContext.save()
+        return StarterPlaylistSummary(playlist: playlist, totalEntries: lines.count, linkedPlayableCount: linkedCount)
+    }
+
+    static func parseTrackLines(from rawText: String) -> [(title: String, artist: String)] {
+        rawText
+            .components(separatedBy: .newlines)
+            .compactMap { rawLine in
+                var trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return nil }
+                // Strip leading bullets or list numbers like "1. " or "2) " or "- "
+                trimmed = trimmed.replacingOccurrences(
+                    of: #"^(\d+[\.\)\:]\s+|[-•*]\s+)"#,
+                    with: "",
+                    options: .regularExpression
+                ).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return nil }
+
+                if let range = trimmed.range(of: " - ") ?? trimmed.range(of: " — ") ?? trimmed.range(of: " – ") {
+                    let left = String(trimmed[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let right = String(trimmed[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !left.isEmpty && !right.isEmpty {
+                        return (title: right, artist: left)
+                    }
+                }
+                return (title: trimmed, artist: "Personal Collection")
+            }
+    }
+
+    // MARK: - Playback Stats & Mutations
+
+    func markPlayed(trackID: String, in context: ModelContext? = nil) {
+        guard trackID.hasPrefix("offline:") else { return }
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let descriptor = FetchDescriptor<OfflineTrack>(predicate: #Predicate { $0.trackKey == trackID })
+        if let track = try? targetContext.fetch(descriptor).first {
+            track.lastPlayedAt = .now
+            track.playCount += 1
+            try? targetContext.save()
+        }
+    }
+
+    func toggleFavourite(trackID: String, in context: ModelContext? = nil) -> Bool {
+        guard trackID.hasPrefix("offline:") else { return false }
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let descriptor = FetchDescriptor<OfflineTrack>(predicate: #Predicate { $0.trackKey == trackID })
+        if let track = try? targetContext.fetch(descriptor).first {
+            track.isFavourite.toggle()
+            try? targetContext.save()
+            return track.isFavourite
+        }
+        return false
+    }
+
+    func deleteOfflineTrack(_ track: OfflineTrack, in context: ModelContext? = nil) {
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        if !track.fileName.isEmpty {
+            try? fileManager.removeItem(at: Self.audioFileURL(for: track.fileName))
+        }
+        if let art = track.artworkFileName {
+            try? fileManager.removeItem(at: Self.artworkFileURL(for: art))
+        }
+        targetContext.delete(track)
+        try? targetContext.save()
+    }
+
+    // MARK: - Library Queries
+
+    func fetchAllOfflineTracks(in context: ModelContext? = nil) -> [OfflineTrack] {
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let descriptor = FetchDescriptor<OfflineTrack>(sortBy: [SortDescriptor(\.addedAt, order: .reverse)])
+        return (try? targetContext.fetch(descriptor)) ?? []
+    }
+
+    func fetchPlayableTracks(in context: ModelContext? = nil) -> [TrackItem] {
+        fetchAllOfflineTracks(in: context)
+            .filter(\.isAudioAvailable)
+            .map { $0.toTrackItem() }
+    }
+
+    func fetchRecentlyPlayed(limit: Int = 20, in context: ModelContext? = nil) -> [TrackItem] {
+        fetchAllOfflineTracks(in: context)
+            .filter { $0.isAudioAvailable && $0.lastPlayedAt != nil }
+            .sorted { ($0.lastPlayedAt ?? .distantPast) > ($1.lastPlayedAt ?? .distantPast) }
+            .prefix(limit)
+            .map { $0.toTrackItem() }
+    }
+
+    func fetchRecentlyAddedAlbums(limit: Int = 20, in context: ModelContext? = nil) -> [AlbumItem] {
+        let tracks = fetchAllOfflineTracks(in: context).filter(\.isAudioAvailable)
+        let grouped = Dictionary(grouping: tracks) { track in
+            let albumName = (track.albumTitle?.isEmpty == false) ? track.albumTitle! : track.title
+            return "\(albumName.lowercased())|\(track.artistName.lowercased())"
+        }
+
+        let albums = grouped.compactMap { (key, group) -> (AlbumItem, Date)? in
+            guard let newest = group.max(by: { $0.addedAt < $1.addedAt }) else { return nil }
+            let albumTitle = (newest.albumTitle?.isEmpty == false) ? newest.albumTitle! : newest.title
+            let artFile = group.compactMap(\.artworkFileName).first
+            let item = AlbumItem(
+                id: "offline-album:\(key)",
+                title: albumTitle,
+                artistName: newest.artistName,
+                trackCount: group.count,
+                releaseDate: newest.addedAt,
+                artwork: nil,
+                localArtworkFileName: artFile
+            )
+            return (item, newest.addedAt)
+        }
+
+        return albums
+            .sorted { $0.1 > $1.1 }
+            .prefix(limit)
+            .map(\.0)
+    }
+
+    func fetchLibraryAlbums(limit: Int = 120, in context: ModelContext? = nil) -> [AlbumItem] {
+        fetchRecentlyAddedAlbums(limit: limit, in: context)
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    func fetchLibraryArtists(limit: Int = 120, in context: ModelContext? = nil) -> [ArtistItem] {
+        let tracks = fetchAllOfflineTracks(in: context).filter(\.isAudioAvailable)
+        let grouped = Dictionary(grouping: tracks) { $0.artistName }
+        return grouped.map { artistName, group in
+            ArtistItem(
+                id: "offline-artist:\(artistName.lowercased())",
+                name: artistName,
+                artwork: nil,
+                localArtworkFileName: group.compactMap(\.artworkFileName).first
+            )
+        }
+        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        .prefix(limit)
+        .map { $0 }
+    }
+
+    func fetchTracks(for album: AlbumItem, in context: ModelContext? = nil) -> [TrackItem] {
+        let tracks = fetchAllOfflineTracks(in: context).filter(\.isAudioAvailable)
+        return tracks.filter { track in
+            let candidateAlbum = (track.albumTitle?.isEmpty == false) ? track.albumTitle! : track.title
+            return candidateAlbum.caseInsensitiveCompare(album.title) == .orderedSame
+                && track.artistName.caseInsensitiveCompare(album.artistName) == .orderedSame
+        }
+        .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        .map { $0.toTrackItem() }
+    }
+
+    func fetchDetail(for artist: ArtistItem, in context: ModelContext? = nil) -> ArtistDetailResult {
+        let songs = fetchAllOfflineTracks(in: context)
+            .filter { $0.isAudioAvailable && $0.artistName.caseInsensitiveCompare(artist.name) == .orderedSame }
+            .sorted { $0.playCount > $1.playCount }
+            .map { $0.toTrackItem() }
+        let albums = fetchLibraryAlbums(limit: 200, in: context)
+            .filter { $0.artistName.caseInsensitiveCompare(artist.name) == .orderedSame }
+        return ArtistDetailResult(popularTracks: songs, albums: albums)
+    }
+
+    func search(query: String, limit: Int, in context: ModelContext? = nil) -> SearchResultsBundle {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .empty }
+
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let tracks = fetchPlayableTracks(in: targetContext)
+            .filter {
+                $0.title.localizedCaseInsensitiveContains(trimmed)
+                    || $0.artistName.localizedCaseInsensitiveContains(trimmed)
+                    || ($0.albumTitle?.localizedCaseInsensitiveContains(trimmed) ?? false)
+            }
+        let albums = fetchLibraryAlbums(limit: 200, in: targetContext)
+            .filter {
+                $0.title.localizedCaseInsensitiveContains(trimmed)
+                    || $0.artistName.localizedCaseInsensitiveContains(trimmed)
+            }
+        let artists = fetchLibraryArtists(limit: 200, in: targetContext)
+            .filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+
+        let localPlaylists = ((try? targetContext.fetch(FetchDescriptor<LocalPlaylist>())) ?? [])
+            .filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+            .prefix(limit)
+            .map { playlist in
+                PlaylistItem(
+                    id: playlist.id.uuidString,
+                    name: playlist.name,
+                    descriptionText: playlist.summary,
+                    source: .localCustom,
+                    isEditable: true
+                )
+            }
+
+        return SearchResultsBundle(
+            songs: Array(tracks.prefix(limit)),
+            albums: Array(albums.prefix(limit)),
+            artists: Array(artists.prefix(limit)),
+            playlists: Array(localPlaylists)
+        )
+    }
+
+    // MARK: - Private Audio File Ingestion & Matching
+
+    private func ingestAudioFile(
+        from sourceURL: URL,
+        moveOriginal: Bool,
+        sourceURLString: String?,
+        in context: ModelContext
+    ) async throws -> OfflineTrack {
+        let ext = sourceURL.pathExtension.lowercased()
+        let stem = sanitizeFileStem(sourceURL.deletingPathExtension().lastPathComponent)
+        let destFileName = uniqueFileName(stem: stem, ext: ext.isEmpty ? "mp3" : ext)
+        let destURL = Self.audioFileURL(for: destFileName)
+
+        if moveOriginal {
+            try fileManager.moveItem(at: sourceURL, to: destURL)
+        } else {
+            try fileManager.copyItem(at: sourceURL, to: destURL)
+        }
+
+        return try await registerExistingStoredFile(
+            at: destURL,
+            sourceURLString: sourceURLString,
+            in: context
+        )
+    }
+
+    private func registerExistingStoredFile(
+        at storedURL: URL,
+        overrideTitle: String? = nil,
+        overrideArtist: String? = nil,
+        sourceURLString: String? = nil,
+        in context: ModelContext
+    ) async throws -> OfflineTrack {
+        let extracted = await extractMetadata(from: storedURL)
+        let fileName = storedURL.lastPathComponent
+        let finalTitle = overrideTitle ?? extracted.title
+        let finalArtist = overrideArtist ?? extracted.artist
+
+        var artworkFileName: String?
+        if let artData = extracted.artworkJPEGData {
+            let artName = "offline-art-\(UUID().uuidString).jpg"
+            let artURL = Self.artworkFileURL(for: artName)
+            try? artData.write(to: artURL, options: .atomic)
+            artworkFileName = artName
+        }
+
+        // Check if any unlinked starter/wishlist track matches this imported file
+        let existingAll = (try? context.fetch(FetchDescriptor<OfflineTrack>())) ?? []
+        if let placeholder = existingAll.first(where: {
+            !$0.isAudioAvailable && Self.titlesLikelyMatch($0.title, finalTitle, candidateFilename: fileName)
+        }) {
+            placeholder.fileName = fileName
+            placeholder.title = finalTitle
+            if placeholder.artistName == "Personal Collection" || !finalArtist.isEmpty {
+                placeholder.artistName = finalArtist
+            }
+            placeholder.albumTitle = extracted.album ?? placeholder.albumTitle
+            placeholder.duration = extracted.duration
+            placeholder.artworkFileName = artworkFileName ?? placeholder.artworkFileName
+            placeholder.sourceURLString = sourceURLString ?? placeholder.sourceURLString
+            try? linkPlaylistEntries(for: placeholder, in: context)
+            try context.save()
+            return placeholder
+        }
+
+        let track = OfflineTrack(
+            title: finalTitle,
+            artistName: finalArtist,
+            albumTitle: extracted.album,
+            duration: extracted.duration,
+            fileName: fileName,
+            artworkFileName: artworkFileName,
+            sourceURLString: sourceURLString
+        )
+        context.insert(track)
+        try context.save()
+        return track
+    }
+
+    private func linkPlaylistEntries(for track: OfflineTrack, in context: ModelContext) throws {
+        let key = track.trackKey
+        let descriptor = FetchDescriptor<LocalPlaylistTrack>(predicate: #Predicate { $0.musicItemID == key })
+        let entries = try context.fetch(descriptor)
+        for entry in entries {
+            entry.title = track.title
+            entry.artistName = track.artistName
+            entry.albumTitle = track.albumTitle
+            entry.duration = track.duration
+            entry.localAudioFileName = track.fileName
+            entry.localArtworkFileName = track.artworkFileName
+        }
+    }
+
+    private func extractMetadata(from fileURL: URL) async -> (
+        title: String,
+        artist: String,
+        album: String?,
+        duration: TimeInterval,
+        artworkJPEGData: Data?
+    ) {
+        let fallback = parseArtistAndTitle(fromFilename: fileURL.deletingPathExtension().lastPathComponent)
+        let asset = AVURLAsset(url: fileURL)
+
+        var durationSeconds: TimeInterval = 0
+        if let rawDuration = try? await asset.load(.duration),
+           rawDuration.seconds.isFinite,
+           rawDuration.seconds > 0 {
+            durationSeconds = rawDuration.seconds
+        }
+
+        let items = (try? await asset.load(.commonMetadata)) ?? []
+        var title: String?
+        var artist: String?
+        var album: String?
+        var artworkData: Data?
+
+        for item in items {
+            switch item.commonKey {
+            case .commonKeyTitle:
+                if title == nil {
+                    title = (try? await item.load(.stringValue))?.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            case .commonKeyArtist:
+                if artist == nil {
+                    artist = (try? await item.load(.stringValue))?.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            case .commonKeyAlbumName:
+                if album == nil {
+                    album = (try? await item.load(.stringValue))?.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            case .commonKeyArtwork:
+                if artworkData == nil,
+                   let raw = try? await item.load(.dataValue),
+                   let image = UIImage(data: raw) {
+                    artworkData = ImageDownsampler.jpegData(from: image, maxDimension: 640, quality: 0.86)
+                }
+            default:
+                break
+            }
+        }
+
+        let resolvedTitle = (title?.isEmpty == false ? title! : fallback.title)
+        let resolvedArtist = (artist?.isEmpty == false ? artist! : fallback.artist)
+        let resolvedAlbum = (album?.isEmpty == false ? album : nil)
+        return (resolvedTitle, resolvedArtist, resolvedAlbum, durationSeconds, artworkData)
+    }
+
+    private func parseArtistAndTitle(fromFilename raw: String) -> (title: String, artist: String) {
+        let cleaned = raw
+            .replacingOccurrences(of: "_", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = cleaned.range(of: " - ") {
+            let artist = String(cleaned[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let title = String(cleaned[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !artist.isEmpty && !title.isEmpty {
+                return (title, artist)
+            }
+        }
+        return (cleaned.isEmpty ? "Untitled Track" : cleaned, "Offline Library")
+    }
+
+    private func inferAudioExtension(mimeType: String, urlExt: String, suggestedExt: String) -> String? {
+        if Self.supportedExtensions.contains(urlExt) { return urlExt }
+        if Self.supportedExtensions.contains(suggestedExt) { return suggestedExt }
+        if mimeType.contains("mpeg") || mimeType.contains("mp3") { return "mp3" }
+        if mimeType.contains("mp4") || mimeType.contains("m4a") || mimeType.contains("aac") { return "m4a" }
+        if mimeType.contains("flac") { return "flac" }
+        if mimeType.contains("wav") || mimeType.contains("wave") { return "wav" }
+        if mimeType.contains("aiff") { return "aiff" }
+        if mimeType.hasPrefix("audio/") { return "mp3" }
+        return nil
+    }
+
+    private func sanitizeFileStem(_ raw: String) -> String {
+        let invalid = CharacterSet(charactersIn: "/\\?%*|\"<>:")
+        let cleaned = raw.unicodeScalars
+            .map { invalid.contains($0) ? "-" : Character($0) }
+            .reduce(into: "") { $0.append($1) }
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? "track" : cleaned
+    }
+
+    private func uniqueFileName(stem: String, ext: String) -> String {
+        var candidate = "\(stem).\(ext)"
+        var counter = 2
+        while fileManager.fileExists(atPath: Self.audioFileURL(for: candidate).path) {
+            candidate = "\(stem)-\(counter).\(ext)"
+            counter += 1
+        }
+        return candidate
+    }
+
+    private static func findBestMatch(title: String, artist: String, in tracks: [OfflineTrack]) -> OfflineTrack? {
+        let normalizedTitle = normalize(title)
+        let normalizedArtist = normalize(artist)
+        return tracks.first { track in
+            let trackTitle = normalize(track.title)
+            let trackFile = normalize((track.fileName as NSString).deletingPathExtension)
+            let titleMatches = trackTitle == normalizedTitle
+                || trackTitle.contains(normalizedTitle)
+                || trackFile.contains(normalizedTitle)
+            if !titleMatches { return false }
+            if normalizedArtist == "personal collection" || normalizedArtist.isEmpty {
+                return true
+            }
+            return normalize(track.artistName).contains(normalizedArtist) || trackFile.contains(normalizedArtist)
+        }
+    }
+
+    private static func titlesLikelyMatch(_ placeholderTitle: String, _ importedTitle: String, candidateFilename: String) -> Bool {
+        let a = normalize(placeholderTitle)
+        let b = normalize(importedTitle)
+        let f = normalize((candidateFilename as NSString).deletingPathExtension)
+        guard !a.isEmpty else { return false }
+        return a == b || b.contains(a) || a.contains(b) || f.contains(a)
+    }
+
+    private static func normalize(_ value: String) -> String {
+        value.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+}

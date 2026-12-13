@@ -131,6 +131,7 @@ struct SearchView: View {
                                 ArtworkView(
                                     artwork: album.artwork,
                                     mediaPersistentID: album.mediaPersistentID,
+                                    localArtworkFileName: album.localArtworkFileName,
                                     title: album.title,
                                     size: 48
                                 )
@@ -158,6 +159,7 @@ struct SearchView: View {
                                 ArtworkView(
                                     artwork: artist.artwork,
                                     mediaPersistentID: artist.mediaPersistentID,
+                                    localArtworkFileName: artist.localArtworkFileName,
                                     title: artist.name,
                                     size: 44,
                                     cornerRadius: 22,

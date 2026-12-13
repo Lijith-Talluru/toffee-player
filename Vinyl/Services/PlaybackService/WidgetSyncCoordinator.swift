@@ -120,6 +120,11 @@ final class WidgetSyncCoordinator {
     }
 
     private func fetchDownsampledArtworkJPEG(for track: TrackItem) async -> Data? {
+        if let localArtFile = track.localArtworkFileName,
+           let localData = OfflineMusicLibrary.artworkJPEGData(forFileName: localArtFile) {
+            return localData
+        }
+
         if let artwork = track.artwork,
            let url = artwork.url(width: 360, height: 360) {
             do {

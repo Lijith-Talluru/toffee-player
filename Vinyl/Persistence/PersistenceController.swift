@@ -6,6 +6,7 @@ enum PersistenceController {
     static let schema = Schema([
         LocalPlaylist.self,
         LocalPlaylistTrack.self,
+        OfflineTrack.self,
     ])
 
     @MainActor

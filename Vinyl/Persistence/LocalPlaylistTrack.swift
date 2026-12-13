@@ -11,6 +11,8 @@ final class LocalPlaylistTrack {
     var albumTitle: String?
     var duration: TimeInterval
     var artworkURLString: String?
+    var localAudioFileName: String?
+    var localArtworkFileName: String?
     var sortOrder: Int
     var addedAt: Date
 
@@ -24,6 +26,8 @@ final class LocalPlaylistTrack {
         albumTitle: String? = nil,
         duration: TimeInterval = 0,
         artworkURLString: String? = nil,
+        localAudioFileName: String? = nil,
+        localArtworkFileName: String? = nil,
         sortOrder: Int,
         addedAt: Date = .now,
         playlist: LocalPlaylist? = nil
@@ -35,21 +39,33 @@ final class LocalPlaylistTrack {
         self.albumTitle = albumTitle
         self.duration = duration
         self.artworkURLString = artworkURLString
+        self.localAudioFileName = localAudioFileName
+        self.localArtworkFileName = localArtworkFileName
         self.sortOrder = sortOrder
         self.addedAt = addedAt
         self.playlist = playlist
     }
 
+    @MainActor
     func toTrackItem() -> TrackItem {
-        TrackItem(
+        let resolvedOffline = OfflineMusicLibrary.resolvePlaybackMetadata(
+            forTrackID: musicItemID,
+            fallbackAudioFileName: localAudioFileName,
+            fallbackArtworkFileName: localArtworkFileName,
+            in: modelContext
+        )
+        let isOfflineTrackID = musicItemID.hasPrefix("offline:")
+        return TrackItem(
             id: musicItemID,
             title: title,
             artistName: artistName,
             albumTitle: albumTitle,
-            duration: duration,
+            duration: resolvedOffline.duration > 0 ? resolvedOffline.duration : duration,
             artwork: nil,
+            localAudioFileName: resolvedOffline.audioFileName,
+            localArtworkFileName: resolvedOffline.artworkFileName,
             song: nil,
-            isPlayable: true
+            isPlayable: isOfflineTrackID ? (resolvedOffline.audioFileName != nil) : true
         )
     }
 }

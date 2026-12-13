@@ -103,6 +103,8 @@ final class PlaylistsViewModel {
             artistName: track.artistName,
             albumTitle: track.albumTitle,
             duration: track.duration,
+            localAudioFileName: track.localAudioFileName,
+            localArtworkFileName: track.localArtworkFileName,
             sortOrder: nextOrder,
             playlist: playlist
         )

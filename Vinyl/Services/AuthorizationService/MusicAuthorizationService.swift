@@ -2,37 +2,44 @@ import Foundation
 import MusicKit
 import Observation
 
-/// Live MusicKit authorization and Apple Music subscription status monitor.
+/// Offline-first authorization monitor: Toffee Player's private offline library
+/// (`Documents/OfflineMusic`) is always authorized with zero Apple Music developer token popups,
+/// while supporting optional on-device `MPMediaLibrary` / MusicKit inspection when explicitly requested.
 @MainActor
 @Observable
 final class MusicAuthorizationService: AuthorizationServicing {
-    var authorizationState: MusicAuthorizationState = .notDetermined
+    var authorizationState: MusicAuthorizationState = .authorized
     var subscriptionCapabilities: SubscriptionCapabilities = .unknown
 
-    private var subscriptionTask: Task<Void, Never>?
-
     init() {
-        syncCombinedAuthorizationStatus()
-        startObservingSubscription()
+        refreshLocalCapabilitiesSnapshot()
     }
 
     func refreshStatus() async {
-        syncCombinedAuthorizationStatus()
-        guard authorizationState == .authorized else {
-            subscriptionCapabilities = .unknown
-            return
-        }
-        await refreshSubscription()
+        authorizationState = .authorized
+        refreshLocalCapabilitiesSnapshot()
     }
 
     func requestAuthorization() async -> MusicAuthorizationState {
         let mkStatus = await MusicAuthorization.request()
         let mpStatus = await MediaLibraryBridge.requestAuthorization()
-        syncAuthorizationStatus(mkStatus, mediaLibraryFallback: mpStatus)
-        if authorizationState == .authorized {
+        if mkStatus == .authorized {
             await refreshSubscription()
+        } else if mpStatus == .authorized {
+            subscriptionCapabilities = SubscriptionCapabilities(canPlayCatalogContent: false, hasCloudLibraryEnabled: true)
         }
-        return authorizationState
+        authorizationState = .authorized
+        return .authorized
+    }
+
+    private func refreshLocalCapabilitiesSnapshot() {
+        if MusicAuthorization.currentStatus == .authorized {
+            Task { await refreshSubscription() }
+        } else if MediaLibraryBridge.currentAuthorizationState() == .authorized {
+            subscriptionCapabilities = SubscriptionCapabilities(canPlayCatalogContent: false, hasCloudLibraryEnabled: true)
+        } else {
+            subscriptionCapabilities = .unknown
+        }
     }
 
     private func refreshSubscription() async {
@@ -44,44 +51,6 @@ final class MusicAuthorizationService: AuthorizationServicing {
             )
         } catch {
             subscriptionCapabilities = .unknown
-        }
-    }
-
-    private func startObservingSubscription() {
-        subscriptionTask?.cancel()
-        subscriptionTask = Task { [weak self] in
-            for await subscription in MusicSubscription.subscriptionUpdates {
-                guard !Task.isCancelled else { break }
-                self?.subscriptionCapabilities = SubscriptionCapabilities(
-                    canPlayCatalogContent: subscription.canPlayCatalogContent,
-                    hasCloudLibraryEnabled: subscription.hasCloudLibraryEnabled
-                )
-            }
-        }
-    }
-
-    private func syncCombinedAuthorizationStatus() {
-        syncAuthorizationStatus(
-            MusicAuthorization.currentStatus,
-            mediaLibraryFallback: MediaLibraryBridge.currentAuthorizationState()
-        )
-    }
-
-    private func syncAuthorizationStatus(
-        _ status: MusicAuthorization.Status,
-        mediaLibraryFallback: MusicAuthorizationState
-    ) {
-        switch status {
-        case .notDetermined:
-            authorizationState = mediaLibraryFallback == .authorized ? .authorized : .notDetermined
-        case .authorized:
-            authorizationState = .authorized
-        case .denied:
-            authorizationState = mediaLibraryFallback == .authorized ? .authorized : .denied
-        case .restricted:
-            authorizationState = mediaLibraryFallback == .authorized ? .authorized : .restricted
-        @unknown default:
-            authorizationState = mediaLibraryFallback == .authorized ? .authorized : .denied
         }
     }
 }

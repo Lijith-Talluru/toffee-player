@@ -10,6 +10,7 @@ struct AlbumItem: Identifiable, Hashable, Sendable {
     let releaseDate: Date?
     let artwork: Artwork?
     let mediaPersistentID: UInt64?
+    let localArtworkFileName: String?
     let album: Album?
 
     init(
@@ -20,6 +21,7 @@ struct AlbumItem: Identifiable, Hashable, Sendable {
         releaseDate: Date? = nil,
         artwork: Artwork? = nil,
         mediaPersistentID: UInt64? = nil,
+        localArtworkFileName: String? = nil,
         album: Album? = nil
     ) {
         self.id = id
@@ -29,6 +31,7 @@ struct AlbumItem: Identifiable, Hashable, Sendable {
         self.releaseDate = releaseDate
         self.artwork = artwork
         self.mediaPersistentID = mediaPersistentID
+        self.localArtworkFileName = localArtworkFileName
         self.album = album
     }
 
@@ -40,6 +43,7 @@ struct AlbumItem: Identifiable, Hashable, Sendable {
         self.releaseDate = album.releaseDate
         self.artwork = album.artwork
         self.mediaPersistentID = nil
+        self.localArtworkFileName = nil
         self.album = album
     }
 

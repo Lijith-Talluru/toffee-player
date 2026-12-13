@@ -28,8 +28,9 @@ struct ProvisioningDiagnosticsView: View {
             List {
                 Section("Build & Entitlements") {
                     row("Bundle ID", value: Bundle.main.bundleIdentifier ?? "Unknown")
+                    row("Offline Library", value: "\(OfflineMusicLibrary.shared.fetchPlayableTracks().count) tracks")
                     row("App Groups Flag", value: AppGroupConfig.isAppGroupEnabled ? "Enabled" : "Disabled (Personal Team)")
-                    row("App Group Container", value: appGroupContainerAvailable ? "Provisioned" : "Unavailable")
+                    row("Widget Live Sync", value: appGroupContainerAvailable ? "Active (App Groups)" : "Needs Paid App Groups")
                 }
 
                 Section("MusicKit Status") {
@@ -43,13 +44,13 @@ struct ProvisioningDiagnosticsView: View {
                         value: authService.subscriptionCapabilities.hasCloudLibraryEnabled ? "Enabled" : "Disabled"
                     )
 
-                    if authService.authorizationState == .notDetermined {
-                        Button("Request MusicKit Authorization") {
+                    if MusicAuthorization.currentStatus != .authorized {
+                        Button("Connect Optional Apple Music Library") {
                             Task {
                                 _ = await authService.requestAuthorization()
                             }
                         }
-                        .foregroundStyle(VinylTheme.Colors.accent)
+                        .foregroundStyle(ToffeeTheme.Colors.accent)
                     }
                 }
 

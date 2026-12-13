@@ -9,6 +9,7 @@ struct VinylDiscView: View {
 
     let artwork: Artwork?
     var mediaPersistentID: UInt64? = nil
+    var localArtworkFileName: String? = nil
     let trackID: String
     let trackTitle: String
     let isPlaying: Bool
@@ -20,6 +21,7 @@ struct VinylDiscView: View {
     init(
         artwork: Artwork?,
         mediaPersistentID: UInt64? = nil,
+        localArtworkFileName: String? = nil,
         trackID: String = "",
         trackTitle: String,
         isPlaying: Bool,
@@ -28,6 +30,7 @@ struct VinylDiscView: View {
     ) {
         self.artwork = artwork
         self.mediaPersistentID = mediaPersistentID
+        self.localArtworkFileName = localArtworkFileName
         self.trackID = trackID.isEmpty ? trackTitle : trackID
         self.trackTitle = trackTitle
         self.isPlaying = isPlaying
@@ -100,6 +103,7 @@ struct VinylDiscView: View {
             ArtworkView(
                 artwork: artwork,
                 mediaPersistentID: mediaPersistentID,
+                localArtworkFileName: localArtworkFileName,
                 title: trackTitle,
                 size: diameter * 0.40,
                 cornerRadius: diameter * 0.20,

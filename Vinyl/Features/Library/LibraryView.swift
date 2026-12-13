@@ -6,6 +6,8 @@ struct LibraryView: View {
     @Bindable var playlistsViewModel: PlaylistsViewModel
     let onAddTrackToPlaylist: (TrackItem) -> Void
 
+    @State private var isShowingOfflineManager = false
+
     var body: some View {
         NavigationStack {
             Group {
@@ -53,6 +55,21 @@ struct LibraryView: View {
             }
             .background(ToffeePaperBackground())
             .navigationTitle("Library")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isShowingOfflineManager = true
+                    } label: {
+                        Label("Add Offline Music", systemImage: "plus.circle")
+                    }
+                    .foregroundStyle(ToffeeTheme.Colors.accent)
+                }
+            }
+            .sheet(isPresented: $isShowingOfflineManager) {
+                OfflineMusicManagerSheet {
+                    Task { await viewModel.loadLibrary() }
+                }
+            }
             .searchable(text: $viewModel.filterText, prompt: "Filter songs, albums, artists")
             .navigationDestination(for: AlbumItem.self) { album in
                 AlbumDetailView(

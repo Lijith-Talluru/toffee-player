@@ -21,6 +21,7 @@ struct AlbumsGridView: View {
                                     ArtworkView(
                                         artwork: album.artwork,
                                         mediaPersistentID: album.mediaPersistentID,
+                                        localArtworkFileName: album.localArtworkFileName,
                                         title: album.title,
                                         size: 164,
                                         cornerRadius: ToffeeTheme.Radius.md
@@ -52,6 +53,7 @@ struct AlbumsGridView: View {
                             ArtworkView(
                                 artwork: album.artwork,
                                 mediaPersistentID: album.mediaPersistentID,
+                                localArtworkFileName: album.localArtworkFileName,
                                 title: album.title,
                                 size: 54,
                                 cornerRadius: ToffeeTheme.Radius.sm

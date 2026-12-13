@@ -13,6 +13,7 @@ struct MiniPlayerBar: View {
                 ArtworkView(
                     artwork: track.artwork,
                     mediaPersistentID: track.mediaPersistentID,
+                    localArtworkFileName: track.localArtworkFileName,
                     title: track.title,
                     size: 40,
                     cornerRadius: ToffeeTheme.Radius.sm,

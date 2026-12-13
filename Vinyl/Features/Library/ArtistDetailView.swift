@@ -65,6 +65,7 @@ struct ArtistDetailView: View {
                                         ArtworkView(
                                             artwork: album.artwork,
                                             mediaPersistentID: album.mediaPersistentID,
+                                            localArtworkFileName: album.localArtworkFileName,
                                             title: album.title,
                                             size: 152,
                                             cornerRadius: ToffeeTheme.Radius.md
@@ -111,6 +112,7 @@ struct ArtistDetailView: View {
             ArtworkView(
                 artwork: artist.artwork,
                 mediaPersistentID: artist.mediaPersistentID,
+                localArtworkFileName: artist.localArtworkFileName,
                 title: artist.name,
                 size: 132,
                 cornerRadius: 66,

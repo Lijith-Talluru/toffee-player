@@ -123,6 +123,7 @@ struct NowPlayingView: View {
                     VinylDiscView(
                         artwork: track?.artwork,
                         mediaPersistentID: track?.mediaPersistentID,
+                        localArtworkFileName: track?.localArtworkFileName,
                         trackID: track?.id ?? "none",
                         trackTitle: track?.title ?? "No Record Loaded",
                         isPlaying: isPlaying,
@@ -133,6 +134,7 @@ struct NowPlayingView: View {
                     ArtworkView(
                         artwork: track?.artwork,
                         mediaPersistentID: track?.mediaPersistentID,
+                        localArtworkFileName: track?.localArtworkFileName,
                         title: track?.title ?? "Toffee Player",
                         size: stageSize * 0.94,
                         cornerRadius: ToffeeTheme.Radius.lg,

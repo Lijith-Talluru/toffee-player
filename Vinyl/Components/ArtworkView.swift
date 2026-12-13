@@ -8,17 +8,23 @@ struct ArtworkView: View {
     let artwork: Artwork?
     var imageData: Data? = nil
     var mediaPersistentID: UInt64? = nil
+    var localArtworkFileName: String? = nil
     let title: String
     var size: CGFloat = 56
     var cornerRadius: CGFloat = ToffeeTheme.Radius.sm
     var showVinylPlaceholder: Bool = true
 
     @State private var loadedMediaImage: UIImage?
+    @State private var loadedLocalImage: UIImage?
 
     var body: some View {
         Group {
             if let imageData, let uiImage = UIImage(data: imageData) {
                 Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+            } else if let loadedLocalImage {
+                Image(uiImage: loadedLocalImage)
                     .resizable()
                     .scaledToFill()
             } else if let artwork {
@@ -38,8 +44,15 @@ struct ArtworkView: View {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 0.75)
         }
+        .task(id: localArtworkFileName) {
+            guard imageData == nil, let localArtworkFileName else {
+                loadedLocalImage = nil
+                return
+            }
+            loadedLocalImage = OfflineMusicLibrary.artworkImage(forFileName: localArtworkFileName)
+        }
         .task(id: mediaPersistentID) {
-            guard artwork == nil, imageData == nil, let mediaPersistentID else {
+            guard artwork == nil, imageData == nil, localArtworkFileName == nil, let mediaPersistentID else {
                 loadedMediaImage = nil
                 return
             }

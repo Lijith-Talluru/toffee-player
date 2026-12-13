@@ -10,17 +10,19 @@ final class LiveActivityCoordinator {
     var isEnabled: Bool = true
 
     func sync(snapshot: PlaybackStateSnapshot, artworkFileName: String?) async {
+        // Keep Dynamic Island Live Activity active only while explicitly enabled AND actively playing,
+        // so pausing or closing the app never leaves a persistent pill or duplicate Lock Screen card.
         guard isEnabled,
               ActivityAuthorizationInfo().areActivitiesEnabled,
               let track = snapshot.currentTrack,
-              snapshot.status != .stopped else {
+              snapshot.isPlaying else {
             await endAllActivities()
             return
         }
 
-        let startDate: Date? = snapshot.isPlaying
-            ? Date().addingTimeInterval(-max(0, snapshot.elapsedTime))
-            : nil
+        let startDate = Date().addingTimeInterval(-max(0, snapshot.elapsedTime))
+        let remaining = max(30, snapshot.duration - snapshot.elapsedTime)
+        let staleDate = Date().addingTimeInterval(remaining + 30)
 
         let state = ToffeePlaybackAttributes.ContentState(
             trackID: track.id,
@@ -33,7 +35,7 @@ final class LiveActivityCoordinator {
             playbackStartDate: startDate,
             artworkFileName: artworkFileName
         )
-        let content = ActivityContent(state: state, staleDate: nil)
+        let content = ActivityContent(state: state, staleDate: staleDate)
 
         let existing = Activity<ToffeePlaybackAttributes>.activities
         if let active = existing.first {
