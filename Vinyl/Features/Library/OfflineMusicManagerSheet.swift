@@ -72,7 +72,7 @@ struct OfflineMusicManagerSheet: View {
                         Task { await scanFilesFolder() }
                     } label: {
                         Label("Scan Toffee Player Folder", systemImage: "arrow.clockwise")
-                            .font(ToffeeTypography.body)
+                            .font(ToffeeTypography.trackTitle)
                     }
                     .foregroundStyle(ToffeeTheme.Colors.primaryText)
                     .disabled(isWorking)
@@ -117,7 +117,7 @@ struct OfflineMusicManagerSheet: View {
                                 .padding(.leading, 4)
                         }
                         TextEditor(text: $starterTrackListText)
-                            .font(ToffeeTypography.body)
+                            .font(ToffeeTypography.artistSubtitle)
                             .frame(minHeight: 96)
                             .scrollContentBackground(.hidden)
                     }

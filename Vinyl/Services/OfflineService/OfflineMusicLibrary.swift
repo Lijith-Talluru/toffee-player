@@ -65,13 +65,13 @@ final class OfflineMusicLibrary {
     }
 
     static func artworkImage(forFileName fileName: String) -> UIImage? {
-        let url = artworkFileURL(forFileName: fileName)
+        let url = artworkFileURL(for: fileName)
         guard let data = try? Data(contentsOf: url) else { return nil }
         return UIImage(data: data)
     }
 
     static func artworkJPEGData(forFileName fileName: String) -> Data? {
-        try? Data(contentsOf: artworkFileURL(forFileName: fileName))
+        try? Data(contentsOf: artworkFileURL(for: fileName))
     }
 
     static func resolvePlaybackMetadata(
