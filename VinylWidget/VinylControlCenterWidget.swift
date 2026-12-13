@@ -12,7 +12,7 @@ struct VinylControlCenterWidget: ControlWidget {
             provider: VinylPlaybackControlProvider()
         ) { isPlaying in
             ControlWidgetToggle(
-                "Vinyl Playback",
+                "Toffee Playback",
                 isOn: isPlaying,
                 action: TogglePlayPauseIntent()
             ) { active in

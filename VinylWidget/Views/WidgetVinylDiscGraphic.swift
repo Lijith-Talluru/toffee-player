@@ -75,38 +75,60 @@ struct WidgetVinylDiscGraphic: View {
     }
 }
 
-/// Square album sleeve with Happy Toffee mascot fallback when idle.
+/// Square album sleeve featuring Happy Toffee mascot as hero when idle,
+/// or crisp album art paired with a Happy Toffee corner companion badge when active.
 struct WidgetAlbumSleeveView: View {
     @Environment(\.colorScheme) private var colorScheme
     let artworkData: Data?
     let size: CGFloat
-    var cornerRadius: CGFloat = 10
+    var cornerRadius: CGFloat = 12
+    var showCompanionBadge: Bool = true
 
     var body: some View {
-        Group {
-            if let artworkData, let uiImage = UIImage(data: artworkData) {
-                Image(uiImage: uiImage)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                ZStack {
-                    colorScheme == .dark
-                        ? Color(red: 0.133, green: 0.133, blue: 0.133)
-                        : Color(red: 0.953, green: 0.929, blue: 0.886)
-                    Image("ToffeeMascot")
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if let artworkData, let uiImage = UIImage(data: artworkData) {
+                    Image(uiImage: uiImage)
                         .resizable()
-                        .scaledToFit()
-                        .padding(size * 0.10)
+                        .scaledToFill()
+                } else {
+                    ZStack {
+                        colorScheme == .dark
+                            ? Color(red: 0.133, green: 0.133, blue: 0.133)
+                            : Color(red: 0.980, green: 0.969, blue: 0.945)
+                        Image("ToffeeMascot")
+                            .resizable()
+                            .scaledToFit()
+                            .padding(size * 0.06)
+                    }
                 }
             }
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(
+                        colorScheme == .dark ? Color.white.opacity(0.14) : Color(red: 0.102, green: 0.094, blue: 0.082).opacity(0.14),
+                        lineWidth: 1
+                    )
+            }
+
+            if showCompanionBadge, artworkData != nil {
+                Image("ToffeeMascot")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: max(22, size * 0.34), height: max(22, size * 0.34))
+                    .clipShape(Circle())
+                    .overlay {
+                        Circle()
+                            .strokeBorder(
+                                colorScheme == .dark ? Color(red: 0.067, green: 0.067, blue: 0.067) : Color(red: 0.953, green: 0.929, blue: 0.886),
+                                lineWidth: 2
+                            )
+                    }
+                    .offset(x: 4, y: 4)
+            }
         }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75)
-        }
-        .shadow(color: .black.opacity(0.28), radius: 8, x: 2, y: 4)
     }
 }
 
@@ -116,7 +138,7 @@ enum WidgetPalette {
     }
 
     static func secondaryText(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0.600, green: 0.600, blue: 0.600) : Color(red: 0.400, green: 0.400, blue: 0.400)
+        scheme == .dark ? Color(red: 0.600, green: 0.600, blue: 0.600) : Color(red: 0.420, green: 0.392, blue: 0.357)
     }
 
     static func accent(_ scheme: ColorScheme) -> Color {
@@ -124,6 +146,6 @@ enum WidgetPalette {
     }
 
     static func controlBackground(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.07)
+        scheme == .dark ? Color.white.opacity(0.10) : Color(red: 0.102, green: 0.094, blue: 0.082).opacity(0.08)
     }
 }

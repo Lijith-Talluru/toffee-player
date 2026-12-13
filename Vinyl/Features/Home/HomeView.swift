@@ -15,14 +15,14 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: ToffeeTheme.Spacing.xl) {
+                LazyVStack(alignment: .leading, spacing: ToffeeTheme.Spacing.lg) {
                     brandHeader
                         .padding(.horizontal, ToffeeTheme.Spacing.md)
 
-                    if let currentTrack = viewModel.currentPlayback.currentTrack {
-                        currentlyPlayingBanner(track: currentTrack)
-                            .padding(.horizontal, ToffeeTheme.Spacing.md)
-                    }
+                    Rectangle()
+                        .fill(ToffeeTheme.Colors.hairline)
+                        .frame(height: 1)
+                        .padding(.horizontal, ToffeeTheme.Spacing.md)
 
                     if viewModel.authorizationState != .authorized {
                         AuthorizationGateView(
@@ -30,7 +30,7 @@ struct HomeView: View {
                             onRequestAuthorization: viewModel.requestAuthorization
                         )
                         .padding(.horizontal, ToffeeTheme.Spacing.md)
-                    } else if viewModel.isLoading && viewModel.recentlyAddedAlbums.isEmpty && viewModel.recentlyPlayed.isEmpty {
+                    } else if viewModel.isLoading && viewModel.recentlyAddedAlbums.isEmpty && viewModel.recentlyPlayed.isEmpty && viewModel.favouriteSongs.isEmpty {
                         VStack(spacing: ToffeeTheme.Spacing.sm) {
                             ToffeeRiveMascotView(
                                 snapshot: viewModel.currentPlayback,
@@ -43,6 +43,9 @@ struct HomeView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, ToffeeTheme.Spacing.xxl)
                     } else {
+                        toffeeCompanionCard
+                            .padding(.horizontal, ToffeeTheme.Spacing.md)
+
                         authenticatedShelves
                     }
                 }
@@ -79,20 +82,12 @@ struct HomeView: View {
     }
 
     private var brandHeader: some View {
-        HStack(spacing: ToffeeTheme.Spacing.md) {
-            ToffeeRiveMascotView(
-                snapshot: viewModel.currentPlayback,
-                preferredMode: preferences.mascotMode,
-                context: .standard,
-                size: 46,
-                fallbackStyle: .badge(size: 46)
-            )
-
-            VStack(alignment: .leading, spacing: 1) {
+        HStack(alignment: .center, spacing: ToffeeTheme.Spacing.md) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Toffee Player")
-                    .font(ToffeeTypography.brandWordmark)
+                    .font(ToffeeTypography.largeTitle)
                     .foregroundStyle(ToffeeTheme.Colors.primaryText)
-                Text("QUIET LISTENING")
+                Text("QUIET LISTENING · PAPER EDITION")
                     .font(ToffeeTypography.microLabel)
                     .tracking(1.6)
                     .foregroundStyle(ToffeeTheme.Colors.tertiaryText)
@@ -104,15 +99,99 @@ struct HomeView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(ToffeeTheme.Colors.primaryText)
-                    .frame(width: 36, height: 36)
-                    .background(ToffeeTheme.Colors.elevatedSurface, in: Circle())
+                    .frame(width: 40, height: 40)
+                    .background(ToffeeTheme.Colors.cardSurface, in: RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous))
                     .overlay {
-                        Circle().strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 0.75)
+                        RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                            .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
                     }
             }
             .accessibilityLabel("Search library")
         }
         .padding(.top, ToffeeTheme.Spacing.xs)
+    }
+
+    private var toffeeCompanionCard: some View {
+        let track = viewModel.currentPlayback.currentTrack
+        return HStack(spacing: ToffeeTheme.Spacing.md) {
+            ToffeeRiveMascotView(
+                snapshot: viewModel.currentPlayback,
+                preferredMode: preferences.mascotMode,
+                context: track == nil ? .onboarding : .standard,
+                size: 84,
+                fallbackStyle: .badge(size: 84)
+            )
+
+            if let track {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(viewModel.currentPlayback.isPlaying ? "NOW LISTENING" : "PAUSED")
+                        .font(ToffeeTypography.microLabel)
+                        .tracking(1.4)
+                        .foregroundStyle(ToffeeTheme.Colors.accent)
+
+                    Text(track.title)
+                        .font(ToffeeTypography.sectionTitle)
+                        .foregroundStyle(ToffeeTheme.Colors.primaryText)
+                        .lineLimit(1)
+
+                    Text(track.artistName)
+                        .font(ToffeeTypography.caption)
+                        .foregroundStyle(ToffeeTheme.Colors.secondaryText)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: ToffeeTheme.Spacing.sm) {
+                    Button {
+                        viewModel.togglePlayPause()
+                    } label: {
+                        Image(systemName: viewModel.currentPlayback.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(ToffeeTheme.Colors.accentContrast)
+                            .frame(width: 38, height: 38)
+                            .background(ToffeeTheme.Colors.accent, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(viewModel.currentPlayback.isPlaying ? "Pause" : "Play")
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("TOFFEE COMPANION")
+                        .font(ToffeeTypography.microLabel)
+                        .tracking(1.4)
+                        .foregroundStyle(ToffeeTheme.Colors.accent)
+
+                    Text("Quiet Shelf Ready")
+                        .font(ToffeeTypography.sectionTitle)
+                        .foregroundStyle(ToffeeTheme.Colors.primaryText)
+
+                    Text("Pick any song below or open your library.")
+                        .font(ToffeeTypography.caption)
+                        .foregroundStyle(ToffeeTheme.Colors.secondaryText)
+                        .lineLimit(2)
+                }
+
+                Spacer(minLength: 4)
+            }
+        }
+        .padding(ToffeeTheme.Spacing.md)
+        .background(
+            RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                .fill(ToffeeTheme.Colors.cardSurface)
+                .overlay {
+                    RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                        .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
+                }
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if track != nil {
+                onOpenNowPlaying()
+            } else {
+                onOpenLibraryTab()
+            }
+        }
     }
 
     @ViewBuilder
@@ -181,84 +260,43 @@ struct HomeView: View {
         if !viewModel.isLoading
             && viewModel.recentlyPlayed.isEmpty
             && viewModel.recentlyAddedAlbums.isEmpty
+            && viewModel.favouriteAlbums.isEmpty
             && viewModel.favouriteSongs.isEmpty
+            && viewModel.libraryPlaylists.isEmpty
             && localPlaylists.isEmpty {
             emptyLibraryState
+                .padding(.horizontal, ToffeeTheme.Spacing.md)
         }
-    }
-
-    private func currentlyPlayingBanner(track: TrackItem) -> some View {
-        Button(action: onOpenNowPlaying) {
-            HStack(spacing: ToffeeTheme.Spacing.md) {
-                ArtworkView(
-                    artwork: track.artwork,
-                    mediaPersistentID: track.mediaPersistentID,
-                    title: track.title,
-                    size: 56,
-                    cornerRadius: ToffeeTheme.Radius.sm
-                )
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(viewModel.currentPlayback.isPlaying ? "NOW SPINNING" : "PAUSED")
-                        .font(ToffeeTypography.microLabel)
-                        .tracking(1.4)
-                        .foregroundStyle(ToffeeTheme.Colors.accent)
-
-                    Text(track.title)
-                        .font(ToffeeTypography.trackTitle)
-                        .foregroundStyle(ToffeeTheme.Colors.primaryText)
-                        .lineLimit(1)
-
-                    Text(track.artistName)
-                        .font(ToffeeTypography.caption)
-                        .foregroundStyle(ToffeeTheme.Colors.secondaryText)
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                Button {
-                    viewModel.togglePlayPause()
-                } label: {
-                    Image(systemName: viewModel.currentPlayback.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: 32))
-                        .foregroundStyle(ToffeeTheme.Colors.accent)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(ToffeeTheme.Spacing.md)
-            .background(
-                RoundedRectangle(cornerRadius: ToffeeTheme.Radius.lg, style: .continuous)
-                    .fill(ToffeeTheme.Colors.elevatedSurface)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: ToffeeTheme.Radius.lg, style: .continuous)
-                            .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 0.75)
-                    }
-            )
-        }
-        .buttonStyle(.plain)
     }
 
     private var emptyLibraryState: some View {
         VStack(spacing: ToffeeTheme.Spacing.md) {
-            ToffeeRiveMascotView(
-                snapshot: .empty,
-                preferredMode: preferences.mascotMode,
-                context: .emptyState,
-                size: 112,
-                fallbackStyle: .hero(size: 112, includeWordmark: false)
-            )
             Text("Your Shelf Is Quiet")
                 .font(ToffeeTypography.sectionTitle)
                 .foregroundStyle(ToffeeTheme.Colors.primaryText)
-            Text("Add music to your Apple Music library or check Settings → Audio Diagnostics on your iPhone.")
+            Text("Songs, albums, and playlists downloaded to your iPhone Music library appear here. You can also create custom Toffee playlists in Library.")
                 .font(ToffeeTypography.caption)
                 .foregroundStyle(ToffeeTheme.Colors.secondaryText)
                 .multilineTextAlignment(.center)
+                .padding(.horizontal, ToffeeTheme.Spacing.sm)
+
+            Button("Browse Library", action: onOpenLibraryTab)
+                .font(ToffeeTypography.trackTitle)
+                .foregroundStyle(ToffeeTheme.Colors.accentContrast)
                 .padding(.horizontal, ToffeeTheme.Spacing.lg)
+                .padding(.vertical, 10)
+                .background(ToffeeTheme.Colors.accent, in: Capsule())
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, ToffeeTheme.Spacing.xl)
+        .padding(ToffeeTheme.Spacing.lg)
+        .background(
+            RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                .fill(ToffeeTheme.Colors.cardSurface)
+                .overlay {
+                    RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                        .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
+                }
+        )
     }
 }
 

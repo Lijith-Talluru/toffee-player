@@ -17,7 +17,7 @@ enum MusicServiceError: LocalizedError, Sendable, Equatable {
         case .itemUnavailable:
             return "This track or album is currently unavailable for playback."
         case .playlistReadOnly:
-            return "This Apple Music playlist is read-only. Create or duplicate it as a Vinyl custom playlist to edit or reorder tracks."
+            return "This Apple Music playlist is read-only. Create a Toffee Player custom playlist to edit or reorder tracks."
         case .networkFailure(let detail):
             return "Network error: \(detail)"
         case .playbackFailed(let detail):

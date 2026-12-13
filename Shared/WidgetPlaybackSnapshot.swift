@@ -40,8 +40,8 @@ public struct WidgetPlaybackSnapshot: Codable, Sendable, Equatable {
 
     public static let idle = WidgetPlaybackSnapshot(
         trackID: nil,
-        title: "Nothing Playing",
-        artist: "Tap to open Vinyl",
+        title: "Toffee Player",
+        artist: "Tap to spin your music",
         albumTitle: nil,
         isPlaying: false,
         duration: 0,

@@ -56,13 +56,13 @@ struct MiniPlayerBar: View {
             .padding(.horizontal, ToffeeTheme.Spacing.md)
             .padding(.vertical, 9)
             .background(
-                RoundedRectangle(cornerRadius: ToffeeTheme.Radius.lg, style: .continuous)
-                    .fill(ToffeeTheme.Colors.elevatedSurface)
+                RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                    .fill(ToffeeTheme.Colors.cardSurface)
                     .overlay {
-                        RoundedRectangle(cornerRadius: ToffeeTheme.Radius.lg, style: .continuous)
-                            .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 0.75)
+                        RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                            .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
                     }
-                    .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+                    .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
             )
             .contentShape(Rectangle())
             .onTapGesture(perform: onTapBar)
