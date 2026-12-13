@@ -73,7 +73,7 @@ private struct VinylWidgetFamilyRouterView: View {
                 VinylWidgetMediumView(entry: entry)
             case .systemLarge:
                 VinylWidgetLargeView(entry: entry)
-            @unknown default:
+            default:
                 VinylWidgetMediumView(entry: entry)
             }
         }

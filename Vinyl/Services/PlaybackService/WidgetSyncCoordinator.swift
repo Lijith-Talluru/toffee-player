@@ -18,10 +18,10 @@ final class WidgetSyncCoordinator {
 
     init(
         store: any NowPlayingSnapshotStoring = SharedNowPlayingStore.shared,
-        liveActivityCoordinator: LiveActivityCoordinator = LiveActivityCoordinator()
+        liveActivityCoordinator: LiveActivityCoordinator? = nil
     ) {
         self.store = store
-        self.liveActivityCoordinator = liveActivityCoordinator
+        self.liveActivityCoordinator = liveActivityCoordinator ?? LiveActivityCoordinator()
     }
 
     func sync(snapshot: PlaybackStateSnapshot) {

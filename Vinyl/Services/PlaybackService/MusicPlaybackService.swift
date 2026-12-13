@@ -24,8 +24,8 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
     private var timeUpdateTask: Task<Void, Never>?
     private var shouldResumeAfterInterruption = false
 
-    init(audioSessionCoordinator: AudioSessionCoordinator = AudioSessionCoordinator()) {
-        self.audioSessionCoordinator = audioSessionCoordinator
+    init(audioSessionCoordinator: AudioSessionCoordinator? = nil) {
+        self.audioSessionCoordinator = audioSessionCoordinator ?? AudioSessionCoordinator()
         observePlayer()
         observeAudioSessionEvents()
         syncFromPlayer(notifyExternalObservers: false)

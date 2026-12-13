@@ -15,11 +15,11 @@ final class AppState {
     var activeErrorMessage: String?
 
     init(
-        router: AppRouter = AppRouter(),
-        audioSessionCoordinator: AudioSessionCoordinator = AudioSessionCoordinator()
+        router: AppRouter? = nil,
+        audioSessionCoordinator: AudioSessionCoordinator? = nil
     ) {
-        self.router = router
-        self.audioSessionCoordinator = audioSessionCoordinator
+        self.router = router ?? AppRouter()
+        self.audioSessionCoordinator = audioSessionCoordinator ?? AudioSessionCoordinator()
     }
 
     func presentError(_ error: Error) {
