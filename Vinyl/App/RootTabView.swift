@@ -52,6 +52,7 @@ struct RootTabView: View {
                     HomeView(
                         viewModel: homeViewModel,
                         preferences: preferences,
+                        playlistsViewModel: playlistsViewModel,
                         onOpenNowPlaying: { router.isNowPlayingPresented = true },
                         onOpenLocalPlaylist: { _ in
                             libraryViewModel.selectedSection = .playlists
@@ -59,7 +60,7 @@ struct RootTabView: View {
                         },
                         onOpenSearchTab: { router.selectedTab = .search },
                         onOpenLibraryTab: {
-                            libraryViewModel.selectedSection = .albums
+                            libraryViewModel.selectedSection = .playlists
                             router.selectedTab = .library
                         },
                         onAddTrackToPlaylist: { trackPendingPlaylistAddition = $0 }

@@ -76,6 +76,15 @@ struct OfflineMusicManagerSheet: View {
                     }
                     .foregroundStyle(ToffeeTheme.Colors.primaryText)
                     .disabled(isWorking)
+
+                    Button {
+                        Task { await refreshMissingArtwork() }
+                    } label: {
+                        Label("Fetch Movie & Album Cover Art", systemImage: "photo.on.rectangle.angled")
+                            .font(ToffeeTypography.trackTitle)
+                    }
+                    .foregroundStyle(ToffeeTheme.Colors.primaryText)
+                    .disabled(isWorking)
                 } header: {
                     Text("Local Audio Files")
                 } footer: {
@@ -252,6 +261,24 @@ struct OfflineMusicManagerSheet: View {
         } else {
             statusBanner = "Added \(found.count) new track\(found.count == 1 ? "" : "s") from Files."
             onLibraryChanged?()
+        }
+    }
+
+    private func refreshMissingArtwork() async {
+        isWorking = true
+        errorBanner = nil
+        statusBanner = nil
+        defer { isWorking = false }
+
+        let fetched = await OfflineMusicLibrary.shared.fetchMissingCoverArtworkIfNeeded(
+            in: modelContext,
+            forceRetry: true
+        )
+        if fetched > 0 {
+            statusBanner = "Fetched cover art for \(fetched) song\(fetched == 1 ? "" : "s")."
+            onLibraryChanged?()
+        } else {
+            statusBanner = "All available cover art is already downloaded."
         }
     }
 

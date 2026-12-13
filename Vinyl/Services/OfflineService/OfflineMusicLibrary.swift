@@ -57,6 +57,7 @@ final class OfflineMusicLibrary {
             await importBundledHindiCollectionIfNeeded(in: targetContext)
             _ = await scanDocumentsFolder(in: targetContext)
             deduplicateOfflineTracks(in: targetContext)
+            await fetchMissingCoverArtworkIfNeeded(in: targetContext)
         }
         activePreparationTask = task
         await task.value
@@ -632,7 +633,7 @@ final class OfflineMusicLibrary {
         let tracks = (try? targetContext.fetch(FetchDescriptor<OfflineTrack>())) ?? []
         let playable = tracks.filter(\.isAudioAvailable)
         let grouped = Dictionary(grouping: playable) { track in
-            "\(Self.normalize(track.title))|\(Self.normalize(track.artistName))|\(Int(track.duration.rounded()))"
+            Self.canonicalDeduplicationKey(for: track)
         }
 
         var remappedKeys: [String: OfflineTrack] = [:]
@@ -674,24 +675,30 @@ final class OfflineMusicLibrary {
             }
         }
 
-        // Clean any playlist entries referencing removed duplicates or repeated inside the same playlist
+        // Clean any playlist entries referencing removed duplicates or repeated by title inside the same playlist
         let playlists = (try? targetContext.fetch(FetchDescriptor<LocalPlaylist>())) ?? []
+        let allLiveKeys = Dictionary(uniqueKeysWithValues: playable.map { ($0.trackKey, $0) })
+
         for playlist in playlists {
             var seenKeys = Set<String>()
             var cleanedOrder: [LocalPlaylistTrack] = []
             for entry in playlist.sortedTracks {
-                if let keeper = remappedKeys[entry.musicItemID] {
-                    entry.musicItemID = keeper.trackKey
-                    entry.title = keeper.title
-                    entry.artistName = keeper.artistName
-                    entry.albumTitle = keeper.albumTitle
-                    entry.duration = keeper.duration
-                    entry.localAudioFileName = keeper.fileName
-                    entry.localArtworkFileName = keeper.artworkFileName
-                    didMutate = true
+                if let keeper = remappedKeys[entry.musicItemID] ?? allLiveKeys[entry.musicItemID] {
+                    if entry.musicItemID != keeper.trackKey
+                        || entry.title != keeper.title
+                        || entry.localArtworkFileName != keeper.artworkFileName {
+                        entry.musicItemID = keeper.trackKey
+                        entry.title = keeper.title
+                        entry.artistName = keeper.artistName
+                        entry.albumTitle = keeper.albumTitle
+                        entry.duration = keeper.duration
+                        entry.localAudioFileName = keeper.fileName
+                        entry.localArtworkFileName = keeper.artworkFileName
+                        didMutate = true
+                    }
                 }
-                let dedupKey = entry.musicItemID
-                if seenKeys.insert(dedupKey).inserted {
+                let entryDedupKey = Self.canonicalEntryKey(title: entry.title, fileName: entry.localAudioFileName)
+                if seenKeys.insert(entryDedupKey).inserted {
                     cleanedOrder.append(entry)
                 } else {
                     playlist.tracks.removeAll { $0.id == entry.id }
@@ -707,6 +714,163 @@ final class OfflineMusicLibrary {
         if didMutate {
             try? targetContext.save()
         }
+    }
+
+    // MARK: - Movie & Album Cover Art Lookup
+
+    private struct ITunesSearchPayload: Decodable {
+        struct Item: Decodable {
+            let artworkUrl100: String?
+        }
+        let results: [Item]
+    }
+
+    /// Fetches official movie/single artwork via Apple's public iTunes Search API for any track
+    /// missing local cover art and caches it inside `Documents/OfflineMusicArtwork/`.
+    @discardableResult
+    func fetchMissingCoverArtworkIfNeeded(
+        in context: ModelContext? = nil,
+        forceRetry: Bool = false
+    ) async -> Int {
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        try? ensureDirectories()
+
+        let tracks = (try? targetContext.fetch(FetchDescriptor<OfflineTrack>())) ?? []
+        let missing = tracks.filter { track in
+            if let art = track.artworkFileName,
+               fileManager.fileExists(atPath: Self.artworkFileURL(for: art).path) {
+                return false
+            }
+            return true
+        }
+        guard !missing.isEmpty else { return 0 }
+
+        var updatedCount = 0
+        let attemptedKey = "toffee.attemptedArtworkIDs.v1"
+        var attempted = Set(UserDefaults.standard.stringArray(forKey: attemptedKey) ?? [])
+
+        for track in missing {
+            if !forceRetry && attempted.contains(track.trackKey) {
+                continue
+            }
+            attempted.insert(track.trackKey)
+
+            let queryCandidates = Self.artworkSearchQueries(for: track)
+            var foundData: Data?
+            for query in queryCandidates {
+                if let data = await downloadITunesCoverJPEG(query: query) {
+                    foundData = data
+                    break
+                }
+            }
+
+            guard let artData = foundData else { continue }
+            let artName = "offline-art-\(UUID().uuidString).jpg"
+            let artURL = Self.artworkFileURL(for: artName)
+            do {
+                try artData.write(to: artURL, options: .atomic)
+                track.artworkFileName = artName
+                try? linkPlaylistEntries(for: track, in: targetContext)
+                updatedCount += 1
+            } catch {
+                continue
+            }
+        }
+
+        UserDefaults.standard.set(Array(attempted), forKey: attemptedKey)
+        if updatedCount > 0 {
+            try? targetContext.save()
+        }
+        return updatedCount
+    }
+
+    private func downloadITunesCoverJPEG(query: String) async -> Data? {
+        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            return nil
+        }
+        let urls = [
+            "https://itunes.apple.com/search?term=\(encoded)&country=IN&media=music&entity=song&limit=3",
+            "https://itunes.apple.com/search?term=\(encoded)&country=US&media=music&entity=song&limit=3",
+        ]
+
+        for raw in urls {
+            guard let url = URL(string: raw) else { continue }
+            guard let (data, response) = try? await URLSession.shared.data(from: url),
+                  let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                  let decoded = try? JSONDecoder().decode(ITunesSearchPayload.self, from: data),
+                  let art100 = decoded.results.compactMap(\.artworkUrl100).first else {
+                continue
+            }
+            let art600 = art100
+                .replacingOccurrences(of: "100x100bb", with: "600x600bb")
+                .replacingOccurrences(of: "100x100", with: "600x600")
+            guard let imageURL = URL(string: art600),
+                  let (imgData, imgResp) = try? await URLSession.shared.data(from: imageURL),
+                  let imgHttp = imgResp as? HTTPURLResponse, (200..<300).contains(imgHttp.statusCode),
+                  let image = UIImage(data: imgData) else {
+                continue
+            }
+            return ImageDownsampler.jpegData(from: image, maxDimension: 640, quality: 0.86)
+        }
+        return nil
+    }
+
+    private static func artworkSearchQueries(for track: OfflineTrack) -> [String] {
+        let lowerTitle = track.title.lowercased()
+        var queries: [String] = []
+        if lowerTitle.contains("saiyaara") {
+            queries.append("Saiyaara Tanishk Bagchi Faheem")
+            queries.append("Saiyaara Title Song")
+        } else if lowerTitle.contains("bandhu") {
+            queries.append("Bandhu 2.0 Cocktail 2 Pritam")
+            queries.append("Bandhu 2.0 Pritam")
+        } else if lowerTitle.contains("mashooqa") {
+            queries.append("Mashooqa Cocktail 2 Pritam")
+            queries.append("Mashooqa Pritam")
+        } else if lowerTitle.contains("jab talak") {
+            queries.append("Jab Talak Cocktail 2 Pritam Arijit")
+            queries.append("Jab Talak Arijit Singh")
+        } else if lowerTitle.contains("pal pal") {
+            queries.append("Pal Pal Afusic Talwiinder")
+        } else if lowerTitle.contains("barsaat") {
+            queries.append("Barsaat Banjaare")
+        } else if lowerTitle.contains("bairan") {
+            queries.append("Bairan Banjaare")
+        } else if lowerTitle.contains("wishes") {
+            queries.append("Wishes Hasan Raheem Talwiinder")
+        } else if lowerTitle.contains("kalabhairava") {
+            queries.append("Kalabhairava Ashtakam Agam Aggarwal")
+        } else if lowerTitle.contains("hanuman chalisa") {
+            queries.append("Hanuman Chalisa HanuMan Telugu")
+        }
+
+        let cleanArtist = (track.artistName == "Personal Collection" || track.artistName == "Offline Library" || track.artistName == "Hindi Collection")
+            ? ""
+            : track.artistName
+        if !cleanArtist.isEmpty {
+            queries.append("\(track.title) \(cleanArtist)")
+        }
+        queries.append(track.title)
+        return queries
+    }
+
+    private static func canonicalDeduplicationKey(for track: OfflineTrack) -> String {
+        if let curated = curatedMetadata(forBundledFileName: track.fileName)
+            ?? curatedMetadata(forBundledFileName: track.title) {
+            return "curated:\(curated.sortOrder)"
+        }
+        let durBucket = Int(track.duration.rounded())
+        return "track:\(normalize(track.title))|\(durBucket)"
+    }
+
+    private static func canonicalEntryKey(title: String, fileName: String?) -> String {
+        if let fileName, let curated = curatedMetadata(forBundledFileName: fileName) {
+            return "curated:\(curated.sortOrder)"
+        }
+        if let curated = curatedMetadata(forBundledFileName: title) {
+            return "curated:\(curated.sortOrder)"
+        }
+        return "title:\(normalize(title))"
     }
 
     /// Adds all playable offline tracks (plus authorized local iPhone MediaLibrary tracks when available)

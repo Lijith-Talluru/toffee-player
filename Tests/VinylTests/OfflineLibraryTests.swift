@@ -112,6 +112,7 @@ final class OfflineLibraryTests: XCTestCase {
         context.insert(playlist)
         playlist.tracks.append(LocalPlaylistTrack(musicItemID: original.trackKey, title: "Bairan", artistName: "Banjaare", sortOrder: 0, playlist: playlist))
         playlist.tracks.append(LocalPlaylistTrack(musicItemID: dup1.trackKey, title: "Bairan", artistName: "Banjaare", sortOrder: 1, playlist: playlist))
+        playlist.tracks.append(LocalPlaylistTrack(musicItemID: "legacy-biran", title: "Biran", artistName: "Personal Collection", sortOrder: 2, playlist: playlist))
         try context.save()
 
         OfflineMusicLibrary.shared.deduplicateOfflineTracks(in: context)

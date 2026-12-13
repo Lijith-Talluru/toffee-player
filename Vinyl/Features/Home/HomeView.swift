@@ -6,6 +6,7 @@ struct HomeView: View {
     @Bindable var preferences: UserPreferences
     @Query(sort: \LocalPlaylist.updatedAt, order: .reverse) private var localPlaylists: [LocalPlaylist]
 
+    var playlistsViewModel: PlaylistsViewModel? = nil
     @State private var isShowingOfflineManager = false
 
     let onOpenNowPlaying: () -> Void
@@ -59,6 +60,12 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
                 await viewModel.loadDashboard()
+            }
+            .navigationDestination(for: UUID.self) { playlistID in
+                if let playlist = localPlaylists.first(where: { $0.id == playlistID }),
+                   let playlistsViewModel {
+                    LocalPlaylistDetailView(playlist: playlist, viewModel: playlistsViewModel)
+                }
             }
             .navigationDestination(for: AlbumItem.self) { album in
                 AlbumDetailView(
@@ -222,69 +229,45 @@ struct HomeView: View {
 
     @ViewBuilder
     private var authenticatedShelves: some View {
-        if preferences.showRecentlyPlayed && !viewModel.recentlyPlayed.isEmpty {
-            HorizontalShelfSection(title: "Recently Played") {
-                ForEach(viewModel.recentlyPlayed) { track in
-                    HomeTrackCard(track: track) {
-                        viewModel.playTrack(track, within: viewModel.recentlyPlayed)
-                    }
-                }
-            }
-        }
-
-        if !viewModel.recentlyAddedAlbums.isEmpty {
-            HorizontalShelfSection(
-                title: "Recently Added",
-                actionTitle: "Albums",
-                action: onOpenLibraryTab
-            ) {
-                ForEach(viewModel.recentlyAddedAlbums) { album in
-                    NavigationLink(value: album) {
-                        HomeAlbumCard(album: album)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-
-        if !viewModel.favouriteAlbums.isEmpty {
-            HorizontalShelfSection(title: "Albums") {
-                ForEach(viewModel.favouriteAlbums) { album in
-                    NavigationLink(value: album) {
-                        HomeAlbumCard(album: album)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-
         if !localPlaylists.isEmpty {
-            HorizontalShelfSection(title: "Playlists") {
-                ForEach(localPlaylists) { playlist in
-                    HomeLocalPlaylistCard(playlist: playlist) {
-                        onOpenLocalPlaylist(playlist)
+            VStack(alignment: .leading, spacing: ToffeeTheme.Spacing.md) {
+                HStack {
+                    Text("Playlists")
+                        .font(ToffeeTypography.sectionTitle)
+                        .foregroundStyle(ToffeeTheme.Colors.primaryText)
+                    Spacer()
+                    Button("See All", action: onOpenLibraryTab)
+                        .font(ToffeeTypography.caption)
+                        .foregroundStyle(ToffeeTheme.Colors.accent)
+                }
+                .padding(.horizontal, ToffeeTheme.Spacing.md)
+
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: ToffeeTheme.Spacing.md),
+                        GridItem(.flexible(), spacing: ToffeeTheme.Spacing.md),
+                    ],
+                    spacing: ToffeeTheme.Spacing.lg
+                ) {
+                    ForEach(localPlaylists) { playlist in
+                        if playlistsViewModel != nil {
+                            NavigationLink(value: playlist.id) {
+                                HomeLocalPlaylistCard(playlist: playlist)
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Button {
+                                onOpenLocalPlaylist(playlist)
+                            } label: {
+                                HomeLocalPlaylistCard(playlist: playlist)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
+                .padding(.horizontal, ToffeeTheme.Spacing.md)
             }
-        }
-
-        if preferences.showFavouriteTracks && !viewModel.favouriteSongs.isEmpty {
-            HorizontalShelfSection(title: "Favourite Tracks") {
-                ForEach(viewModel.favouriteSongs) { track in
-                    HomeTrackCard(track: track) {
-                        viewModel.playTrack(track, within: viewModel.favouriteSongs)
-                    }
-                }
-            }
-        }
-
-        if !viewModel.isLoading
-            && viewModel.recentlyPlayed.isEmpty
-            && viewModel.recentlyAddedAlbums.isEmpty
-            && viewModel.favouriteAlbums.isEmpty
-            && viewModel.favouriteSongs.isEmpty
-            && viewModel.libraryPlaylists.isEmpty
-            && localPlaylists.isEmpty {
+        } else if !viewModel.isLoading {
             emptyLibraryState
                 .padding(.horizontal, ToffeeTheme.Spacing.md)
         }
@@ -416,31 +399,32 @@ private struct HomePlaylistCard: View {
 
 private struct HomeLocalPlaylistCard: View {
     let playlist: LocalPlaylist
-    let onTap: () -> Void
+
+    private var fallbackArtworkFileName: String? {
+        playlist.sortedTracks.compactMap(\.localArtworkFileName).first
+    }
 
     var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: ToffeeTheme.Spacing.sm) {
-                ArtworkView(
-                    artwork: nil,
-                    imageData: playlist.customArtworkData,
-                    title: playlist.name,
-                    size: 144,
-                    cornerRadius: ToffeeTheme.Radius.md
-                )
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(playlist.name)
-                        .font(ToffeeTypography.trackTitle)
-                        .foregroundStyle(ToffeeTheme.Colors.primaryText)
-                        .lineLimit(1)
-                    Text("\(playlist.tracks.count) tracks")
-                        .font(ToffeeTypography.caption)
-                        .foregroundStyle(ToffeeTheme.Colors.secondaryText)
-                }
+        VStack(alignment: .leading, spacing: ToffeeTheme.Spacing.sm) {
+            ArtworkView(
+                artwork: nil,
+                imageData: playlist.customArtworkData,
+                localArtworkFileName: fallbackArtworkFileName,
+                title: playlist.name,
+                size: 160,
+                cornerRadius: ToffeeTheme.Radius.md
+            )
+            VStack(alignment: .leading, spacing: 2) {
+                Text(playlist.name)
+                    .font(ToffeeTypography.trackTitle)
+                    .foregroundStyle(ToffeeTheme.Colors.primaryText)
+                    .lineLimit(1)
+                Text("\(playlist.tracks.count) tracks")
+                    .font(ToffeeTypography.caption)
+                    .foregroundStyle(ToffeeTheme.Colors.secondaryText)
             }
-            .frame(width: 144)
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

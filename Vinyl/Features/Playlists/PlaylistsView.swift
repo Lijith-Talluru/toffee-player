@@ -92,11 +92,16 @@ struct PlaylistsView: View {
 private struct LocalPlaylistRow: View {
     let playlist: LocalPlaylist
 
+    private var fallbackArtworkFileName: String? {
+        playlist.sortedTracks.compactMap(\.localArtworkFileName).first
+    }
+
     var body: some View {
         HStack(spacing: ToffeeTheme.Spacing.md) {
             ArtworkView(
                 artwork: nil,
                 imageData: playlist.customArtworkData,
+                localArtworkFileName: fallbackArtworkFileName,
                 title: playlist.name,
                 size: 52,
                 cornerRadius: ToffeeTheme.Radius.sm
