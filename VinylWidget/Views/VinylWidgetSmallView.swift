@@ -3,76 +3,115 @@ import SwiftUI
 import WidgetKit
 
 struct VinylWidgetSmallView: View {
-    @Environment(\.colorScheme) private var colorScheme
     let entry: VinylTimelineEntry
 
+    private var theme: ToffeeWidgetTheme { entry.theme }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 8) {
-                WidgetAlbumSleeveView(
-                    artworkData: entry.artworkData,
-                    size: 56,
-                    cornerRadius: 12,
-                    showCompanionBadge: true,
-                    preferSingingMascot: true,
-                    frameIndex: entry.mascotFrameIndex
-                )
+        if theme == .cozyPaper {
+            // 1:1 to Bottom-Left Cream Resting Widget
+            VStack(spacing: 6) {
+                HStack {
+                    Spacer()
+                    Image(systemName: "music.note")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(WidgetPalette.primaryText(theme))
+                }
+                .padding(.top, 10)
+                .padding(.trailing, 14)
 
-                Spacer(minLength: 2)
+                Spacer(minLength: 0)
 
-                HStack(spacing: 6) {
-                    if AppGroupConfig.isAppGroupEnabled {
-                        Button(intent: TogglePlayPauseIntent(value: !entry.snapshot.isPlaying)) {
-                            playPauseCircle
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        Button(intent: ToggleWidgetPlaybackIntent()) {
-                            playPauseCircle
-                        }
-                        .buttonStyle(.plain)
+                ZStack(alignment: .topLeading) {
+                    Image("ToffeeSleeping")
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(maxWidth: 118, maxHeight: 82)
+                        .offset(y: entry.mascotFrameIndex.isMultiple(of: 2) ? 0 : 1.5)
+
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 8))
+                        .foregroundStyle(Color(red: 0.78, green: 0.54, blue: 0.50).opacity(0.65))
+                        .offset(x: 6, y: -2)
+                }
+
+                if AppGroupConfig.isAppGroupEnabled {
+                    Button(intent: TogglePlayPauseIntent(value: !entry.snapshot.isPlaying)) {
+                        waveformBadge
                     }
-
-                    Button(intent: NextTrackIntent()) {
-                        Image(systemName: "forward.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(WidgetPalette.primaryText(colorScheme))
-                            .frame(width: 28, height: 28)
-                            .background(WidgetPalette.controlBackground(colorScheme), in: Circle())
+                    .buttonStyle(.plain)
+                } else {
+                    Button(intent: ToggleWidgetPlaybackIntent()) {
+                        waveformBadge
                     }
                     .buttonStyle(.plain)
                 }
             }
+            .padding(.bottom, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            // 1:1 to Top-Left Dark Full-Bleed Singing Toffee + Corner Pause Circle
+            ZStack(alignment: .bottomTrailing) {
+                ZStack {
+                    Image(systemName: "music.note")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(WidgetPalette.secondaryText(theme))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(14)
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text(entry.snapshot.isPlaying ? "SINGING" : "TOFFEE PLAYER")
-                    .font(.system(size: 8.5, weight: .semibold))
-                    .tracking(1.1)
-                    .foregroundStyle(WidgetPalette.accent(colorScheme))
+                    Image(systemName: "music.note")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(WidgetPalette.accent(theme).opacity(0.85))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(14)
 
-                Text(entry.snapshot.isEmpty ? "Toffee Singing" : entry.snapshot.title)
-                    .font(.system(size: 13.5, weight: .semibold, design: .serif))
-                    .foregroundStyle(WidgetPalette.primaryText(colorScheme))
-                    .lineLimit(1)
+                    WidgetToffeePoseView(
+                        theme: theme,
+                        frameIndex: entry.mascotFrameIndex,
+                        compact: true
+                    )
+                    .padding(.top, 8)
+                    .padding(.horizontal, 6)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                Text(entry.snapshot.isEmpty ? "Tap Play or open mix" : entry.snapshot.artist)
-                    .font(.system(size: 11, weight: .regular))
-                    .foregroundStyle(WidgetPalette.secondaryText(colorScheme))
-                    .lineLimit(1)
+                if AppGroupConfig.isAppGroupEnabled {
+                    Button(intent: TogglePlayPauseIntent(value: !entry.snapshot.isPlaying)) {
+                        cornerPlayPauseButton
+                    }
+                    .buttonStyle(.plain)
+                    .padding(10)
+                } else {
+                    Button(intent: ToggleWidgetPlaybackIntent()) {
+                        cornerPlayPauseButton
+                    }
+                    .buttonStyle(.plain)
+                    .padding(10)
+                }
             }
-
-            Spacer(minLength: 2)
-
-            WidgetMusicStatusBar(snapshot: entry.snapshot, showTimestamps: true, compact: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
-    private var playPauseCircle: some View {
+    private var waveformBadge: some View {
+        Image(systemName: "waveform")
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(WidgetPalette.primaryText(theme))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+    }
+
+    private var cornerPlayPauseButton: some View {
         Image(systemName: entry.snapshot.isPlaying ? "pause.fill" : "play.fill")
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
-            .frame(width: 32, height: 32)
-            .background(WidgetPalette.accent(colorScheme), in: Circle())
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(WidgetPalette.primaryText(theme))
+            .offset(x: entry.snapshot.isPlaying ? 0 : 1)
+            .frame(width: 36, height: 36)
+            .background(Color.black.opacity(0.55), in: Circle())
+            .overlay {
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+            }
     }
 }

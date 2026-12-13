@@ -3,55 +3,73 @@ import SwiftUI
 import WidgetKit
 
 struct VinylWidgetLargeView: View {
-    @Environment(\.colorScheme) private var colorScheme
     let entry: VinylTimelineEntry
 
+    private var theme: ToffeeWidgetTheme { entry.theme }
+
+    private var displayTitle: String {
+        entry.snapshot.isEmpty ? "Toffee Player" : entry.snapshot.title
+    }
+
+    private var displayArtist: String {
+        entry.snapshot.isEmpty ? "Tap Play to spin your offline tracks" : entry.snapshot.artist
+    }
+
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text(entry.snapshot.isPlaying ? "NOW SINGING" : "TOFFEE PLAYER")
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(1.3)
-                    .foregroundStyle(WidgetPalette.accent(colorScheme))
-                Spacer()
-                if let album = entry.snapshot.albumTitle, !album.isEmpty {
-                    Text(album)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(WidgetPalette.secondaryText(colorScheme))
+        ZStack {
+            if theme == .dreamingDark {
+                WidgetSakuraBackdrop()
+            }
+
+            VStack(spacing: 12) {
+                HStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(entry.snapshot.isPlaying ? "NOW PLAYING" : "TOFFEE PLAYER")
+                            .font(.system(size: 10, weight: .semibold))
+                            .tracking(1.3)
+                    }
+                    .foregroundStyle(WidgetPalette.secondaryText(theme))
+
+                    Spacer()
+
+                    Image(systemName: "waveform")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(WidgetPalette.primaryText(theme).opacity(0.85))
+                }
+
+                WidgetToffeePoseView(
+                    theme: theme,
+                    frameIndex: entry.mascotFrameIndex,
+                    compact: false
+                )
+                .frame(width: 162, height: 152)
+
+                VStack(spacing: 3) {
+                    Text(displayTitle)
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(WidgetPalette.primaryText(theme))
+                        .lineLimit(1)
+
+                    Text(displayArtist)
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(WidgetPalette.secondaryText(theme))
                         .lineLimit(1)
                 }
+
+                WidgetMusicStatusBar(snapshot: entry.snapshot, theme: theme)
+
+                WidgetPlaybackControlsRow(
+                    isPlaying: entry.snapshot.isPlaying,
+                    theme: theme,
+                    includeShuffleRepeat: true,
+                    playCircleSize: 44,
+                    iconSize: 16,
+                    spacing: 18
+                )
             }
-
-            // Singing Toffee hero (or album sleeve with Singing Toffee companion badge)
-            WidgetAlbumSleeveView(
-                artworkData: entry.artworkData,
-                size: 158,
-                cornerRadius: 16,
-                showCompanionBadge: true,
-                preferSingingMascot: true,
-                frameIndex: entry.mascotFrameIndex
-            )
-
-            VStack(spacing: 3) {
-                Text(entry.snapshot.isEmpty ? "Quiet Paper Music" : entry.snapshot.title)
-                    .font(.system(size: 18, weight: .semibold, design: .serif))
-                    .foregroundStyle(WidgetPalette.primaryText(colorScheme))
-                    .lineLimit(1)
-
-                Text(entry.snapshot.isEmpty ? "Tap Play to listen with Toffee" : entry.snapshot.artist)
-                    .font(.system(size: 13, weight: .regular))
-                    .foregroundStyle(WidgetPalette.secondaryText(colorScheme))
-                    .lineLimit(1)
-            }
-
-            WidgetMusicStatusBar(snapshot: entry.snapshot, showTimestamps: true, compact: false)
-
-            WidgetPlaybackControlsRow(
-                isPlaying: entry.snapshot.isPlaying,
-                buttonSize: 38,
-                playButtonSize: 46,
-                spacing: 22
-            )
+            .padding(18)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

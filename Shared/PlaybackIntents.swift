@@ -125,6 +125,7 @@ public struct ToggleShuffleIntent: AudioPlaybackIntent {
     @MainActor
     public func perform() async throws -> some IntentResult {
         try await PlaybackIntentBridge.shared.requireHandler().toggleShuffleFromIntent()
+        reloadAllWidgetSurfaces()
         return .result()
     }
 }
@@ -138,6 +139,7 @@ public struct ToggleRepeatIntent: AudioPlaybackIntent {
     @MainActor
     public func perform() async throws -> some IntentResult {
         try await PlaybackIntentBridge.shared.requireHandler().cycleRepeatModeFromIntent()
+        reloadAllWidgetSurfaces()
         return .result()
     }
 }
