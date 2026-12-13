@@ -281,8 +281,11 @@ struct ToffeeAnimatedMascotView: View {
                 expressionView(pose.expression, unit: u, scale: baseScale)
 
                 if pose.showHeadphones {
-                    partImage("ToffeePartHeadphones", rawSize: CGSize(width: 286, height: 215), scale: baseScale * 1.12)
-                        .position(x: 250 * u, y: 158 * u)
+                    Image("ToffeePartHeadphones")
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 286 * baseScale * 1.34, height: 215 * baseScale * 1.14)
+                        .position(x: 258 * u, y: 150 * u)
                         .transition(.scale(scale: 0.9).combined(with: .opacity))
                 }
             }
