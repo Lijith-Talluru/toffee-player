@@ -372,14 +372,14 @@ final class OfflineMusicLibrary {
             (
                 name: "Hindi",
                 tracks: """
-                Sayyara
+                Saiyaara
                 Wishes
-                Biran
-                Barsat
+                Bairan
+                Barsaat - Banjaare
                 Pal Pal
                 Bandhu 2.0
                 Mashooqa
-                Jab Talks
+                Jab Talak
                 Udi Udi
                 """
             ),
@@ -398,6 +398,187 @@ final class OfflineMusicLibrary {
         }
 
         defaults.set(true, forKey: seedKey)
+    }
+
+    struct BundledCuratedSpec {
+        let sortOrder: Int
+        let title: String
+        let artist: String
+        let legacyTitles: [String]
+    }
+
+    static func curatedMetadata(forBundledFileName fileName: String) -> BundledCuratedSpec? {
+        let lower = fileName.lowercased()
+        if lower.contains("saiyaara") || lower.contains("sayyara") {
+            return BundledCuratedSpec(
+                sortOrder: 0,
+                title: "Saiyaara",
+                artist: "Tanishk Bagchi, Faheem A, Arslan N",
+                legacyTitles: ["sayyara", "saiyaara"]
+            )
+        }
+        if lower.contains("wishes") {
+            return BundledCuratedSpec(sortOrder: 1, title: "Wishes", artist: "Hindi Collection", legacyTitles: ["wishes"])
+        }
+        if lower.contains("bairan") || lower.contains("biran") {
+            return BundledCuratedSpec(sortOrder: 2, title: "Bairan", artist: "Hindi Collection", legacyTitles: ["biran", "bairan"])
+        }
+        if lower.contains("barsaat") || lower.contains("barsat") {
+            return BundledCuratedSpec(
+                sortOrder: 3,
+                title: "Barsaat - Banjaare",
+                artist: "Hindi Collection",
+                legacyTitles: ["barsat", "barsaat"]
+            )
+        }
+        if lower.contains("pal pal") {
+            return BundledCuratedSpec(sortOrder: 4, title: "Pal Pal", artist: "Afusic, Talwiinder", legacyTitles: ["pal pal"])
+        }
+        if lower.contains("bandhu") {
+            return BundledCuratedSpec(
+                sortOrder: 5,
+                title: "Bandhu 2.0",
+                artist: "Pritam, Kavita, Neeraj",
+                legacyTitles: ["bandhu 2.0", "bandhu"]
+            )
+        }
+        if lower.contains("mashooqa") {
+            return BundledCuratedSpec(sortOrder: 6, title: "Mashooqa", artist: "Pritam", legacyTitles: ["mashooqa"])
+        }
+        if lower.contains("jab talak") || lower.contains("jab talk") {
+            return BundledCuratedSpec(
+                sortOrder: 7,
+                title: "Jab Talak",
+                artist: "Pritam, Arijit Singh, Akasa",
+                legacyTitles: ["jab talks", "jab talak"]
+            )
+        }
+        if lower.contains("udi udi") {
+            return BundledCuratedSpec(
+                sortOrder: 8,
+                title: "Udi Udi",
+                artist: "Aneesh Poojari, SarkarMusic",
+                legacyTitles: ["udi udi"]
+            )
+        }
+        return nil
+    }
+
+    /// Copies the user's bundled `hindi-music` audio files into `Documents/OfflineMusic/` once,
+    /// cleans up titles/artists, extracts embedded duration/artwork, and populates the `Hindi` playlist.
+    func importBundledHindiCollectionIfNeeded(
+        in context: ModelContext? = nil,
+        defaults: UserDefaults = .standard
+    ) async {
+        let importKey = "toffee.didImportBundledHindi.v1"
+        guard !defaults.bool(forKey: importKey) else { return }
+
+        guard let bundledFolder = Bundle.main.resourceURL?.appendingPathComponent("hindi-music", isDirectory: true),
+              fileManager.fileExists(atPath: bundledFolder.path),
+              let files = try? fileManager.contentsOfDirectory(
+                  at: bundledFolder,
+                  includingPropertiesForKeys: nil,
+                  options: [.skipsHiddenFiles]
+              ) else {
+            return
+        }
+
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        try? ensureDirectories()
+
+        let existingTracks = (try? targetContext.fetch(FetchDescriptor<OfflineTrack>())) ?? []
+        var importedPairs: [(order: Int, track: OfflineTrack)] = []
+
+        for fileURL in files {
+            let ext = fileURL.pathExtension.lowercased()
+            guard Self.supportedExtensions.contains(ext) else { continue }
+            guard let spec = Self.curatedMetadata(forBundledFileName: fileURL.lastPathComponent) else { continue }
+
+            let stem = sanitizeFileStem(spec.title)
+            let destFileName = existingTracks.first(where: { $0.fileName == fileURL.lastPathComponent })?.fileName
+                ?? uniqueFileName(stem: stem, ext: ext)
+            let destURL = Self.audioFileURL(for: destFileName)
+
+            if !fileManager.fileExists(atPath: destURL.path) {
+                try? fileManager.copyItem(at: fileURL, to: destURL)
+            }
+
+            let extracted = await extractMetadata(from: destURL)
+            var artworkFileName: String?
+            if let artData = extracted.artworkJPEGData {
+                let artName = "offline-art-\(UUID().uuidString).jpg"
+                try? artData.write(to: Self.artworkFileURL(for: artName), options: .atomic)
+                artworkFileName = artName
+            }
+
+            let resolvedArtist = (extracted.artist != "Offline Library" && !extracted.artist.isEmpty)
+                ? extracted.artist
+                : spec.artist
+
+            if let placeholder = existingTracks.first(where: { track in
+                spec.legacyTitles.contains(where: { track.title.lowercased().contains($0) })
+            }) {
+                placeholder.title = spec.title
+                placeholder.artistName = resolvedArtist
+                placeholder.albumTitle = extracted.album ?? "Hindi Collection"
+                placeholder.duration = extracted.duration
+                placeholder.fileName = destFileName
+                placeholder.artworkFileName = artworkFileName ?? placeholder.artworkFileName
+                try? linkPlaylistEntries(for: placeholder, in: targetContext)
+                importedPairs.append((spec.sortOrder, placeholder))
+            } else {
+                let track = OfflineTrack(
+                    title: spec.title,
+                    artistName: resolvedArtist,
+                    albumTitle: extracted.album ?? "Hindi Collection",
+                    duration: extracted.duration,
+                    fileName: destFileName,
+                    artworkFileName: artworkFileName
+                )
+                targetContext.insert(track)
+                importedPairs.append((spec.sortOrder, track))
+            }
+        }
+
+        guard !importedPairs.isEmpty else { return }
+
+        let playlists = (try? targetContext.fetch(FetchDescriptor<LocalPlaylist>())) ?? []
+        let hindiPlaylist: LocalPlaylist
+        if let existing = playlists.first(where: { $0.name.caseInsensitiveCompare("Hindi") == .orderedSame }) {
+            hindiPlaylist = existing
+        } else {
+            hindiPlaylist = LocalPlaylist(name: "Hindi", summary: "Offline Hindi favorites")
+            targetContext.insert(hindiPlaylist)
+        }
+
+        // Remove older unlinked placeholders inside Hindi and rebuild in curated order
+        for oldEntry in hindiPlaylist.tracks where oldEntry.localAudioFileName == nil {
+            targetContext.delete(oldEntry)
+        }
+        hindiPlaylist.tracks.removeAll { $0.localAudioFileName == nil }
+
+        let existingIDs = Set(hindiPlaylist.tracks.map(\.musicItemID))
+        var nextOrder = (hindiPlaylist.tracks.map(\.sortOrder).max() ?? -1) + 1
+        for pair in importedPairs.sorted(by: { $0.order < $1.order }) where !existingIDs.contains(pair.track.trackKey) {
+            let entry = LocalPlaylistTrack(
+                musicItemID: pair.track.trackKey,
+                title: pair.track.title,
+                artistName: pair.track.artistName,
+                albumTitle: pair.track.albumTitle,
+                duration: pair.track.duration,
+                localAudioFileName: pair.track.fileName,
+                localArtworkFileName: pair.track.artworkFileName,
+                sortOrder: nextOrder,
+                playlist: hindiPlaylist
+            )
+            hindiPlaylist.tracks.append(entry)
+            nextOrder += 1
+        }
+        hindiPlaylist.summary = "Offline Hindi collection · \(hindiPlaylist.tracks.count) tracks"
+        hindiPlaylist.updatedAt = .now
+
+        try? targetContext.save()
+        defaults.set(true, forKey: importKey)
     }
 
     /// Directly attaches a picked local audio file to a specific placeholder `OfflineTrack`

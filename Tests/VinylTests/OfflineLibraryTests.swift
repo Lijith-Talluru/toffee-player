@@ -47,6 +47,35 @@ final class OfflineLibraryTests: XCTestCase {
         XCTAssertEqual(gods.sortedTracks.first?.artistName, "Agam Agarwal")
     }
 
+    func testCuratedMetadataMatchesDownloadedHindiFiles() {
+        let filenames = [
+            "Saiyaara Title Song  Ahaan Panday, Aneet Padda  Tanishk Bagchi, Faheem A, Arslan N  Irshad Kamil.m4a",
+            "Wishes (PenduJatt.dev).mp3",
+            "Bairan (PenduJatt.dev).mp3",
+            "vidssave.com Barsaat - Banjaare (Official Video) 256KBPS.mp3",
+            "vidssave.com Afusic - Pal Pal with @Talwiinder  (Official Visualiser) Prod. @AliSoomroMusic 48KBPS.mp3",
+            "vidssave.com Bandhu 2.0 _ Shahid, Kriti, Rashmika_ Pritam _ Kavita _ Neeraj _ Irshad K _ Cocktail 2 _ 19th June 48KBPS.mp3",
+            "vidssave.com Mashooqa (Full HD Video) Kriti Sanon, Shahid Kapoor, Rashmika Mandanna _ Cocktail 2 Songs _ Pritam 48KBPS.mp3",
+            "vidssave.com Jab Talak (Full Video) Shahid, Kriti, Rashmika _ Pritam, Arijit Singh, Amitabh, Akasa _ Cocktail 2 48KBPS.mp3",
+            "vidssave.com UDI UDI _  @Aneesh.Poojari x @sarkarmusic.25 x@HrudaySatam _ Official Music Video _ 2026 48KBPS.wav",
+        ]
+
+        let specs = filenames.compactMap { OfflineMusicLibrary.curatedMetadata(forBundledFileName: $0) }
+        XCTAssertEqual(specs.count, 9)
+        XCTAssertEqual(specs.map(\.sortOrder), Array(0...8))
+        XCTAssertEqual(specs.map(\.title), [
+            "Saiyaara",
+            "Wishes",
+            "Bairan",
+            "Barsaat - Banjaare",
+            "Pal Pal",
+            "Bandhu 2.0",
+            "Mashooqa",
+            "Jab Talak",
+            "Udi Udi",
+        ])
+    }
+
     func testStarterPlaylistLinksAvailableOfflineTrackAndCreatesPlaceholders() throws {
         let container = try PersistenceController.makeContainer(inMemory: true)
         let context = container.mainContext

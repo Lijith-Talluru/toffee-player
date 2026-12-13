@@ -7,8 +7,14 @@ import MusicKit
 /// `MPMediaLibrary` tracks without triggering Apple Music developer-token errors.
 @MainActor
 final class LiveMusicService: MusicServicing {
-    func fetchRecentlyPlayed() async throws -> [TrackItem] {
+    private func prepareOfflineStore() async {
+        OfflineMusicLibrary.shared.seedFavoritePlaylistsIfNeeded()
+        await OfflineMusicLibrary.shared.importBundledHindiCollectionIfNeeded()
         _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
+    }
+
+    func fetchRecentlyPlayed() async throws -> [TrackItem] {
+        await prepareOfflineStore()
         let offline = OfflineMusicLibrary.shared.fetchRecentlyPlayed(limit: 20)
         if !offline.isEmpty || MPMediaLibrary.authorizationStatus() != .authorized {
             return offline
@@ -17,7 +23,7 @@ final class LiveMusicService: MusicServicing {
     }
 
     func fetchRecentlyAddedAlbums() async throws -> [AlbumItem] {
-        _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
+        await prepareOfflineStore()
         var albums = OfflineMusicLibrary.shared.fetchRecentlyAddedAlbums(limit: 20)
         if MPMediaLibrary.authorizationStatus() == .authorized {
             albums.append(contentsOf: MediaLibraryBridge.fetchRecentlyAddedAlbums())
@@ -26,7 +32,7 @@ final class LiveMusicService: MusicServicing {
     }
 
     func fetchLibrarySongs(limit: Int) async throws -> [TrackItem] {
-        _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
+        await prepareOfflineStore()
         var songs = OfflineMusicLibrary.shared.fetchPlayableTracks()
         if MPMediaLibrary.authorizationStatus() == .authorized {
             songs.append(contentsOf: MediaLibraryBridge.fetchLibrarySongs(limit: limit))
@@ -35,7 +41,7 @@ final class LiveMusicService: MusicServicing {
     }
 
     func fetchLibraryAlbums(limit: Int) async throws -> [AlbumItem] {
-        _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
+        await prepareOfflineStore()
         var albums = OfflineMusicLibrary.shared.fetchLibraryAlbums(limit: limit)
         if MPMediaLibrary.authorizationStatus() == .authorized {
             albums.append(contentsOf: MediaLibraryBridge.fetchLibraryAlbums(limit: limit))
@@ -44,7 +50,7 @@ final class LiveMusicService: MusicServicing {
     }
 
     func fetchLibraryArtists(limit: Int) async throws -> [ArtistItem] {
-        _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
+        await prepareOfflineStore()
         var artists = OfflineMusicLibrary.shared.fetchLibraryArtists(limit: limit)
         if MPMediaLibrary.authorizationStatus() == .authorized {
             artists.append(contentsOf: MediaLibraryBridge.fetchLibraryArtists(limit: limit))

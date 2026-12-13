@@ -38,6 +38,8 @@ targets:
           - "**/*.md"
           - "**/.gitkeep"
       - path: Shared
+      - path: hindi-music
+        type: folder
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.personal.vinyl.player

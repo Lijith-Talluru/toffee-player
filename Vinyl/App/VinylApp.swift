@@ -21,6 +21,7 @@ struct VinylApp: App {
                 }
             }
             OfflineMusicLibrary.shared.seedFavoritePlaylistsIfNeeded()
+            await OfflineMusicLibrary.shared.importBundledHindiCollectionIfNeeded()
             _ = await OfflineMusicLibrary.shared.scanDocumentsFolder()
         }
     }
