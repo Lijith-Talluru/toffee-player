@@ -15,22 +15,37 @@ struct ToffeeMascotView: View {
     var body: some View {
         switch style {
         case .hero(let size, let includeWordmark):
-            Image(includeWordmark ? "ToffeeLogo" : "ToffeeMascot")
-                .resizable()
-                .scaledToFill()
-                .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-                        .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
+            Group {
+                if includeWordmark {
+                    Image("ToffeeLogo")
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                } else {
+                    Image("ToffeeMascot")
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .padding(size * 0.08)
                 }
-                .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
+            }
+            .frame(width: size, height: size)
+            .background(ToffeeTheme.Colors.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                    .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
 
         case .badge(let size):
             Image("ToffeeMascot")
                 .resizable()
-                .scaledToFill()
+                .interpolation(.high)
+                .scaledToFit()
+                .padding(size * 0.08)
                 .frame(width: size, height: size)
+                .background(ToffeeTheme.Colors.surfaceElevated)
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
@@ -41,8 +56,11 @@ struct ToffeeMascotView: View {
             VStack(spacing: ToffeeTheme.Spacing.md) {
                 Image("ToffeeMascot")
                     .resizable()
-                    .scaledToFill()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .padding(10)
                     .frame(width: 96, height: 96)
+                    .background(ToffeeTheme.Colors.surfaceElevated)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)

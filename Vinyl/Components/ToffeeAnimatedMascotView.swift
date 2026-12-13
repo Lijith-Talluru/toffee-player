@@ -204,8 +204,9 @@ struct ToffeePuppetPose: Equatable, Sendable {
     }
 }
 
-/// Cute, battery-friendly native SwiftUI animated Shih Tzu mascot built from the
-/// modular transparent Toffee character parts (`ToffeeParts` in `Assets.xcassets`).
+/// Cute, battery-friendly native SwiftUI animated Shih Tzu mascot built around
+/// Toffee's cohesive transparent character illustrations (`ToffeeHappyHeadphones`
+/// and `ToffeeCozyIdle` in `Assets.xcassets`), synchronized with playback state.
 struct ToffeeAnimatedMascotView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -246,81 +247,54 @@ struct ToffeeAnimatedMascotView: View {
     @ViewBuilder
     private func puppetCanvas(pose: ToffeePuppetPose) -> some View {
         let u = size / 500.0
-        let baseScale = 0.72 * u
+        let showsMusicPose = pose.showHeadphones || pose.expression == .happy || puppetState == .singing
+        let hopLiftRatio = max(0, min(1, -pose.bodyOffsetY / 18.0))
+        let squashX = max(0.95, min(1.05, 1.0 - (pose.bodyScaleY - 1.0) * 0.45))
 
         ZStack {
-            // 1. Back layer: tail & back paws
-            partImage("ToffeePartTail", rawSize: CGSize(width: 160, height: 192), scale: baseScale)
-                .rotationEffect(.degrees(pose.tailRotationDeg), anchor: UnitPoint(x: 0.16, y: 0.78))
-                .position(x: (335 + pose.bodyOffsetX * 0.6) * u, y: (352 + pose.bodyOffsetY * 0.7) * u)
+            // Grounding matte paper shadow that subtly softens during bounces
+            Ellipse()
+                .fill(Color.black.opacity(0.14 - hopLiftRatio * 0.04))
+                .frame(width: size * 0.56, height: size * 0.09)
+                .blur(radius: max(2, size * 0.025))
+                .scaleEffect(1.0 - hopLiftRatio * 0.12)
+                .offset(y: size * 0.41)
 
-            partImage("ToffeePartBackPawLeft", rawSize: CGSize(width: 147, height: 163), scale: baseScale * 0.85)
-                .position(x: (178 + pose.bodyOffsetX * 0.4) * u, y: 398 * u)
-
-            partImage("ToffeePartBackPawRight", rawSize: CGSize(width: 147, height: 163), scale: baseScale * 0.85)
-                .position(x: (322 + pose.bodyOffsetX * 0.4) * u, y: 398 * u)
-
-            // 2. Fluffy torso
-            partImage("ToffeePartBody", rawSize: CGSize(width: 299, height: 275), scale: baseScale)
-                .scaleEffect(x: 1.0, y: pose.bodyScaleY, anchor: .bottom)
-                .position(x: (250 + pose.bodyOffsetX) * u, y: (355 + pose.bodyOffsetY) * u)
-
-            // 3. Head + floppy ears + expression + optional headphones moving together
             ZStack {
-                partImage("ToffeePartEarLeft", rawSize: CGSize(width: 139, height: 217), scale: baseScale)
-                    .rotationEffect(.degrees(pose.earLeftRotationDeg), anchor: .topTrailing)
-                    .position(x: 152 * u, y: 246 * u)
+                Image("ToffeeCozyIdle")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .opacity(showsMusicPose ? 0 : 1)
 
-                partImage("ToffeePartEarRight", rawSize: CGSize(width: 138, height: 218), scale: baseScale)
-                    .rotationEffect(.degrees(pose.earRightRotationDeg), anchor: .topLeading)
-                    .position(x: 348 * u, y: 246 * u)
-
-                partImage("ToffeePartHead", rawSize: CGSize(width: 282, height: 335), scale: baseScale)
-                    .position(x: 250 * u, y: 185 * u)
-
-                expressionView(pose.expression, unit: u, scale: baseScale)
-
-                if pose.showHeadphones {
-                    Image("ToffeePartHeadphones")
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: 286 * baseScale * 1.34, height: 215 * baseScale * 1.14)
-                        .position(x: 258 * u, y: 150 * u)
-                        .transition(.scale(scale: 0.9).combined(with: .opacity))
-                }
+                Image("ToffeeHappyHeadphones")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .opacity(showsMusicPose ? 1 : 0)
             }
-            .frame(width: size, height: size)
-            .rotationEffect(.degrees(pose.headRotationDeg), anchor: UnitPoint(x: 0.5, y: 0.52))
-            .offset(x: pose.bodyOffsetX * u * 0.85, y: pose.headOffsetY * u)
+            .frame(width: size * 0.90, height: size * 0.90)
+            .scaleEffect(x: squashX, y: pose.bodyScaleY, anchor: .bottom)
+            .rotationEffect(
+                .degrees(pose.headRotationDeg * 0.65 + (puppetState == .sleeping ? -3.5 : 0)),
+                anchor: .bottom
+            )
+            .offset(
+                x: pose.bodyOffsetX * u * 0.55,
+                y: (pose.bodyOffsetY * 0.72 + pose.headOffsetY * 0.40) * u
+            )
+            .opacity(puppetState == .sleeping ? 0.92 : 1.0)
 
-            // 4. Front paws & optional singing microphone
-            partImage("ToffeePartFrontPawLeft", rawSize: CGSize(width: 116, height: 161), scale: baseScale * 0.82)
-                .position(x: (210 + pose.bodyOffsetX * 0.85) * u, y: (385 + pose.bodyOffsetY + pose.frontPawLeftOffsetY) * u)
-
-            if pose.showMicrophone {
-                partImage("ToffeePartMicrophone", rawSize: CGSize(width: 87, height: 183), scale: baseScale * 0.62)
-                    .rotationEffect(.degrees(-18 + pose.headRotationDeg * 0.5))
-                    .position(x: (306 + pose.bodyOffsetX * 0.85) * u, y: (302 + pose.bodyOffsetY + pose.frontPawRightOffsetY) * u)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
-
-                partImage("ToffeePartFrontPawRight", rawSize: CGSize(width: 122, height: 165), scale: baseScale * 0.82)
-                    .rotationEffect(.degrees(-22))
-                    .position(x: (296 + pose.bodyOffsetX * 0.85) * u, y: (364 + pose.bodyOffsetY + pose.frontPawRightOffsetY) * u)
-            } else {
-                partImage("ToffeePartFrontPawRight", rawSize: CGSize(width: 122, height: 165), scale: baseScale * 0.82)
-                    .position(x: (290 + pose.bodyOffsetX * 0.85) * u, y: (385 + pose.bodyOffsetY + pose.frontPawRightOffsetY) * u)
-            }
-
-            // 5. Minimal ambient musical / sleepy accents (only at medium/hero sizes)
+            // Minimal ambient musical / sleepy accents (at medium/hero sizes)
             if size >= 52 {
                 if let notePhase = pose.musicNotePhase {
-                    Image(systemName: "music.note")
+                    Image(systemName: puppetState == .singing ? "music.quarternote.3" : "music.note")
                         .font(.system(size: max(11, size * 0.11), weight: .semibold))
                         .foregroundStyle(ToffeeTheme.Colors.accent)
-                        .opacity(sin(notePhase * .pi) * 0.85)
+                        .opacity(sin(notePhase * .pi) * 0.88)
                         .position(
-                            x: (385 + sin(notePhase * .pi * 2) * 10) * u,
-                            y: (128 - notePhase * 42) * u
+                            x: (392 + sin(notePhase * .pi * 2) * 10) * u,
+                            y: (122 - notePhase * 40) * u
                         )
                         .allowsHitTesting(false)
                 }
@@ -331,40 +305,14 @@ struct ToffeeAnimatedMascotView: View {
                         .foregroundStyle(ToffeeTheme.Colors.secondaryText)
                         .opacity(sin(sleepPhase * .pi) * 0.78)
                         .position(
-                            x: (356 + sin(sleepPhase * .pi * 2) * 8) * u,
-                            y: (146 - sleepPhase * 38) * u
+                            x: (368 + sin(sleepPhase * .pi * 2) * 8) * u,
+                            y: (136 - sleepPhase * 36) * u
                         )
                         .allowsHitTesting(false)
                 }
             }
         }
         .frame(width: size, height: size)
-    }
-
-    @ViewBuilder
-    private func expressionView(
-        _ expression: ToffeePuppetPose.Expression,
-        unit u: CGFloat,
-        scale baseScale: CGFloat
-    ) -> some View {
-        switch expression {
-        case .open:
-            partImage("ToffeePartExprOpen", rawSize: CGSize(width: 169, height: 117), scale: baseScale * 0.96)
-                .position(x: 250 * u, y: 224 * u)
-        case .sleepy:
-            partImage("ToffeePartExprSleepy", rawSize: CGSize(width: 163, height: 81), scale: baseScale * 0.96)
-                .position(x: 250 * u, y: 198 * u)
-        case .happy:
-            partImage("ToffeePartExprHappy", rawSize: CGSize(width: 159, height: 135), scale: baseScale * 0.96)
-                .position(x: 250 * u, y: 226 * u)
-        }
-    }
-
-    private func partImage(_ name: String, rawSize: CGSize, scale: CGFloat) -> some View {
-        Image(name)
-            .resizable()
-            .interpolation(.high)
-            .frame(width: rawSize.width * scale, height: rawSize.height * scale)
     }
 }
 
