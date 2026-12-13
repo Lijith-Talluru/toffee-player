@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct LocalPlaylistDetailView: View {
     @Environment(\.dismiss) private var dismiss
@@ -11,6 +12,8 @@ struct LocalPlaylistDetailView: View {
     @State private var editMode: EditMode = .inactive
     @State private var isEditingDetails = false
     @State private var isConfirmingDelete = false
+    @State private var isShowingOfflineManager = false
+    @State private var pendingTrackLinking: (trackID: String, index: Int)? = nil
 
     var body: some View {
         let orderedTracks = playlist.sortedTracks
@@ -33,7 +36,11 @@ struct LocalPlaylistDetailView: View {
                         isCurrentTrack: track.id == viewModel.currentTrackID,
                         isPlaying: viewModel.isPlaying,
                         onTap: {
-                            viewModel.playLocalPlaylist(playlist, startingAt: index)
+                            if track.isPlayable {
+                                viewModel.playLocalPlaylist(playlist, startingAt: index)
+                            } else {
+                                pendingTrackLinking = (track.id, index)
+                            }
                         },
                         onPlayNext: { viewModel.enqueueNext(track) },
                         onAddToQueue: { viewModel.enqueueLater(track) }
@@ -58,6 +65,12 @@ struct LocalPlaylistDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button {
+                        isShowingOfflineManager = true
+                    } label: {
+                        Label("Import Offline Audio", systemImage: "arrow.down.circle")
+                    }
+
                     Button {
                         editMode = editMode.isEditing ? .inactive : .active
                     } label: {
@@ -101,6 +114,34 @@ struct LocalPlaylistDetailView: View {
                     )
                 }
             )
+        }
+        .sheet(isPresented: $isShowingOfflineManager) {
+            OfflineMusicManagerSheet()
+        }
+        .fileImporter(
+            isPresented: Binding(
+                get: { pendingTrackLinking != nil },
+                set: { if !$0 { pendingTrackLinking = nil } }
+            ),
+            allowedContentTypes: [.audio],
+            allowsMultipleSelection: false
+        ) { result in
+            guard let target = pendingTrackLinking else { return }
+            pendingTrackLinking = nil
+            if case .success(let urls) = result, let firstURL = urls.first {
+                Task {
+                    do {
+                        _ = try await OfflineMusicLibrary.shared.linkAudioFile(
+                            from: firstURL,
+                            toTrackKey: target.trackID,
+                            in: modelContext
+                        )
+                        viewModel.playLocalPlaylist(playlist, startingAt: target.index)
+                    } catch {
+                        viewModel.errorMessage = error.localizedDescription
+                    }
+                }
+            }
         }
         .confirmationDialog(
             "Delete \"\(playlist.name)\"?",

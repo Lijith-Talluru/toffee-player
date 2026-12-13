@@ -355,6 +355,118 @@ final class OfflineMusicLibrary {
         return StarterPlaylistSummary(playlist: playlist, totalEntries: lines.count, linkedPlayableCount: linkedCount)
     }
 
+    /// Seeds the user's personal starter playlists (`Hindi` and `Gods`) once on first launch
+    /// so their favorite tracklists appear immediately and auto-link when matching files arrive.
+    func seedFavoritePlaylistsIfNeeded(
+        in context: ModelContext? = nil,
+        defaults: UserDefaults = .standard
+    ) {
+        let seedKey = "toffee.didSeedStarterFavorites.v1"
+        guard !defaults.bool(forKey: seedKey) else { return }
+
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let existingPlaylists = (try? targetContext.fetch(FetchDescriptor<LocalPlaylist>())) ?? []
+        let existingNames = Set(existingPlaylists.map { $0.name.lowercased() })
+
+        let starterMixes: [(name: String, tracks: String)] = [
+            (
+                name: "Hindi",
+                tracks: """
+                Sayyara
+                Wishes
+                Biran
+                Barsat
+                Pal Pal
+                Bandhu 2.0
+                Mashooqa
+                Jab Talks
+                Udi Udi
+                """
+            ),
+            (
+                name: "Gods",
+                tracks: """
+                Kalabhairava Astana by Agam Agarwal
+                Hanuman Chalisa Telugu by Hanuman Telugu
+                Alakh Niranjan
+                """
+            ),
+        ]
+
+        for mix in starterMixes where !existingNames.contains(mix.name.lowercased()) {
+            _ = try? createStarterPlaylist(named: mix.name, from: mix.tracks, in: targetContext)
+        }
+
+        defaults.set(true, forKey: seedKey)
+    }
+
+    /// Directly attaches a picked local audio file to a specific placeholder `OfflineTrack`
+    /// and updates matching playlist entries so it plays immediately.
+    func linkAudioFile(
+        from pickedURL: URL,
+        toTrackKey trackKey: String,
+        in context: ModelContext? = nil
+    ) async throws -> OfflineTrack {
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        try ensureDirectories()
+
+        let scoped = pickedURL.startAccessingSecurityScopedResource()
+        defer {
+            if scoped {
+                pickedURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        let ext = pickedURL.pathExtension.lowercased()
+        guard Self.supportedExtensions.contains(ext) else {
+            throw OfflineMusicError.unsupportedAudioFormat
+        }
+
+        let stem = sanitizeFileStem(pickedURL.deletingPathExtension().lastPathComponent)
+        let destFileName = uniqueFileName(stem: stem, ext: ext)
+        let destURL = Self.audioFileURL(for: destFileName)
+        try fileManager.copyItem(at: pickedURL, to: destURL)
+
+        let extracted = await extractMetadata(from: destURL)
+        var artworkFileName: String?
+        if let artData = extracted.artworkJPEGData {
+            let artName = "offline-art-\(UUID().uuidString).jpg"
+            try? artData.write(to: Self.artworkFileURL(for: artName), options: .atomic)
+            artworkFileName = artName
+        }
+
+        let descriptor = FetchDescriptor<OfflineTrack>(predicate: #Predicate { $0.trackKey == trackKey })
+        if let target = try? targetContext.fetch(descriptor).first {
+            if !target.fileName.isEmpty {
+                try? fileManager.removeItem(at: Self.audioFileURL(for: target.fileName))
+            }
+            target.fileName = destFileName
+            target.duration = extracted.duration
+            target.albumTitle = extracted.album ?? target.albumTitle
+            if target.artistName == "Personal Collection" && !extracted.artist.isEmpty && extracted.artist != "Offline Library" {
+                target.artistName = extracted.artist
+            }
+            target.artworkFileName = artworkFileName ?? target.artworkFileName
+            try? linkPlaylistEntries(for: target, in: targetContext)
+            try targetContext.save()
+            return target
+        }
+
+        let newTrack = OfflineTrack(
+            trackKey: trackKey,
+            title: extracted.title,
+            artistName: extracted.artist,
+            albumTitle: extracted.album,
+            duration: extracted.duration,
+            fileName: destFileName,
+            artworkFileName: artworkFileName
+        )
+        targetContext.insert(newTrack)
+        try? linkPlaylistEntries(for: newTrack, in: targetContext)
+        try targetContext.save()
+        return newTrack
+    }
+
     static func parseTrackLines(from rawText: String) -> [(title: String, artist: String)] {
         rawText
             .components(separatedBy: .newlines)
@@ -376,6 +488,15 @@ final class OfflineMusicLibrary {
                         return (title: right, artist: left)
                     }
                 }
+
+                if let byRange = trimmed.range(of: " by ", options: [.caseInsensitive, .backwards]) {
+                    let title = String(trimmed[..<byRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let artist = String(trimmed[byRange.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !title.isEmpty && !artist.isEmpty {
+                        return (title: title, artist: artist)
+                    }
+                }
+
                 return (title: trimmed, artist: "Personal Collection")
             }
     }

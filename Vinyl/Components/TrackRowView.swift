@@ -56,6 +56,13 @@ struct TrackRowView: View {
                     Text(TimeFormatting.formatDuration(track.duration))
                         .font(ToffeeTypography.monoTime)
                         .foregroundStyle(ToffeeTheme.Colors.tertiaryText)
+                } else if !track.isPlayable && track.id.hasPrefix("offline:") {
+                    Label("Add File", systemImage: "arrow.down.circle")
+                        .font(ToffeeTypography.microLabel)
+                        .foregroundStyle(ToffeeTheme.Colors.accent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(ToffeeTheme.Colors.elevatedSurface, in: Capsule())
                 }
 
                 if let onAddToPlaylist {
