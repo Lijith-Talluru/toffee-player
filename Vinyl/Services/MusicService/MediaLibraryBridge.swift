@@ -20,6 +20,16 @@ enum MediaLibraryBridge {
         }
     }
 
+    @MainActor
+    static func ensureAuthorized() async -> Bool {
+        let status = MPMediaLibrary.authorizationStatus()
+        if status == .authorized { return true }
+        if status == .notDetermined {
+            return await requestAuthorization() == .authorized
+        }
+        return false
+    }
+
     private static func mapStatus(_ status: MPMediaLibraryAuthorizationStatus) -> MusicAuthorizationState {
         switch status {
         case .notDetermined: return .notDetermined

@@ -15,7 +15,7 @@ final class LiveMusicService: MusicServicing {
                 let response = try await request.response()
                 return response.items.map(TrackItem.init(song:))
             } catch {
-                if MPMediaLibrary.authorizationStatus() == .authorized {
+                if await MediaLibraryBridge.ensureAuthorized() {
                     return MediaLibraryBridge.fetchRecentlyPlayed()
                 }
                 throw error
@@ -34,7 +34,7 @@ final class LiveMusicService: MusicServicing {
                 let response = try await request.response()
                 return response.items.map(AlbumItem.init(album:))
             } catch {
-                if MPMediaLibrary.authorizationStatus() == .authorized {
+                if await MediaLibraryBridge.ensureAuthorized() {
                     return MediaLibraryBridge.fetchRecentlyAddedAlbums()
                 }
                 throw error
@@ -53,7 +53,7 @@ final class LiveMusicService: MusicServicing {
                 let response = try await request.response()
                 return response.items.map(TrackItem.init(song:))
             } catch {
-                if MPMediaLibrary.authorizationStatus() == .authorized {
+                if await MediaLibraryBridge.ensureAuthorized() {
                     return MediaLibraryBridge.fetchLibrarySongs(limit: limit)
                 }
                 throw error
@@ -72,7 +72,7 @@ final class LiveMusicService: MusicServicing {
                 let response = try await request.response()
                 return response.items.map(AlbumItem.init(album:))
             } catch {
-                if MPMediaLibrary.authorizationStatus() == .authorized {
+                if await MediaLibraryBridge.ensureAuthorized() {
                     return MediaLibraryBridge.fetchLibraryAlbums(limit: limit)
                 }
                 throw error
@@ -91,7 +91,7 @@ final class LiveMusicService: MusicServicing {
                 let response = try await request.response()
                 return response.items.map(ArtistItem.init(artist:))
             } catch {
-                if MPMediaLibrary.authorizationStatus() == .authorized {
+                if await MediaLibraryBridge.ensureAuthorized() {
                     return MediaLibraryBridge.fetchLibraryArtists(limit: limit)
                 }
                 throw error
@@ -110,7 +110,7 @@ final class LiveMusicService: MusicServicing {
                 let response = try await request.response()
                 return response.items.map(PlaylistItem.init(playlist:))
             } catch {
-                if MPMediaLibrary.authorizationStatus() == .authorized {
+                if await MediaLibraryBridge.ensureAuthorized() {
                     return MediaLibraryBridge.fetchLibraryPlaylists(limit: limit)
                 }
                 throw error
@@ -126,7 +126,7 @@ final class LiveMusicService: MusicServicing {
                 let detailed = try await mkAlbum.with([.tracks])
                 return detailed.tracks?.map(TrackItem.init(track:)) ?? []
             } catch {
-                if MPMediaLibrary.authorizationStatus() == .authorized {
+                if await MediaLibraryBridge.ensureAuthorized() {
                     return MediaLibraryBridge.fetchTracks(for: album)
                 }
                 throw error
@@ -142,7 +142,7 @@ final class LiveMusicService: MusicServicing {
                 let detailed = try await mkPlaylist.with([.tracks])
                 return detailed.tracks?.map(TrackItem.init(track:)) ?? []
             } catch {
-                if MPMediaLibrary.authorizationStatus() == .authorized {
+                if await MediaLibraryBridge.ensureAuthorized() {
                     return MediaLibraryBridge.fetchTracks(for: playlist)
                 }
                 throw error
@@ -225,7 +225,7 @@ final class LiveMusicService: MusicServicing {
             }
         }
 
-        if MPMediaLibrary.authorizationStatus() == .authorized {
+        if await MediaLibraryBridge.ensureAuthorized() {
             return MediaLibraryBridge.search(query: trimmed, limit: limit)
         }
 

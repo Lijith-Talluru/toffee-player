@@ -72,7 +72,7 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
                     return
                 }
             } catch {
-                guard MPMediaLibrary.authorizationStatus() == .authorized else { throw error }
+                guard await MediaLibraryBridge.ensureAuthorized() else { throw error }
             }
         }
 
@@ -99,7 +99,7 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
                 }
                 return
             } catch {
-                guard MPMediaLibrary.authorizationStatus() == .authorized else { throw error }
+                guard await MediaLibraryBridge.ensureAuthorized() else { throw error }
             }
         }
 
@@ -123,7 +123,7 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
                 }
                 return
             } catch {
-                guard MPMediaLibrary.authorizationStatus() == .authorized else { throw error }
+                guard await MediaLibraryBridge.ensureAuthorized() else { throw error }
             }
         }
 

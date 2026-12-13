@@ -47,11 +47,13 @@ struct ToffeePlaylistEntityQuery: EntityQuery {
         }
 
         // 2. Apple Music Library playlists (when authorized)
+        var loadedMusicKitPlaylists = false
         if MusicAuthorization.currentStatus == .authorized {
             var request = MusicLibraryRequest<Playlist>()
             request.sort(by: \.name, ascending: true)
             request.limit = 40
             if let response = try? await request.response() {
+                loadedMusicKitPlaylists = true
                 entities.append(contentsOf: response.items.map {
                     ToffeePlaylistEntity(
                         id: $0.id.rawValue,
@@ -61,6 +63,16 @@ struct ToffeePlaylistEntityQuery: EntityQuery {
                     )
                 })
             }
+        }
+        if !loadedMusicKitPlaylists && MediaLibraryBridge.currentAuthorizationState() == .authorized {
+            entities.append(contentsOf: MediaLibraryBridge.fetchLibraryPlaylists(limit: 40).map {
+                ToffeePlaylistEntity(
+                    id: $0.id,
+                    name: $0.name,
+                    subtitle: "Music Library",
+                    isLocalCustom: false
+                )
+            })
         }
 
         return entities
