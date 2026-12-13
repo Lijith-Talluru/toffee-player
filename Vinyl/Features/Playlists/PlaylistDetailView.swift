@@ -14,6 +14,10 @@ struct LocalPlaylistDetailView: View {
     @State private var isConfirmingDelete = false
     @State private var isShowingOfflineManager = false
     @State private var pendingTrackLinking: (trackID: String, index: Int)? = nil
+    @State private var entryToShift: LocalPlaylistTrack? = nil
+    @State private var infoBanner: String? = nil
+
+    @Query(sort: \LocalPlaylist.updatedAt, order: .reverse) private var allPlaylists: [LocalPlaylist]
 
     var body: some View {
         let orderedTracks = playlist.sortedTracks
@@ -23,8 +27,15 @@ struct LocalPlaylistDetailView: View {
                 .listRowBackground(ToffeeTheme.Colors.background)
                 .listRowSeparator(.hidden)
 
+            if let infoBanner {
+                Text(infoBanner)
+                    .font(ToffeeTypography.caption)
+                    .foregroundStyle(ToffeeTheme.Colors.accent)
+                    .listRowBackground(ToffeeTheme.Colors.cardSurface)
+            }
+
             if orderedTracks.isEmpty {
-                Text("No songs added yet. Tap '+' on any track in Library or Search to add it here.")
+                Text("No songs added yet. Tap '+' on any track in Library or use the top-right menu to add available songs.")
                     .font(ToffeeTypography.artistSubtitle)
                     .foregroundStyle(ToffeeTheme.Colors.secondaryText)
                     .listRowBackground(ToffeeTheme.Colors.background)
@@ -42,9 +53,20 @@ struct LocalPlaylistDetailView: View {
                                 pendingTrackLinking = (track.id, index)
                             }
                         },
+                        onMoveToPlaylist: {
+                            entryToShift = entry
+                        },
                         onPlayNext: { viewModel.enqueueNext(track) },
                         onAddToQueue: { viewModel.enqueueLater(track) }
                     )
+                    .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                        Button {
+                            entryToShift = entry
+                        } label: {
+                            Label("Shift", systemImage: "arrow.right.arrow.left")
+                        }
+                        .tint(ToffeeTheme.Colors.accent)
+                    }
                     .listRowBackground(ToffeeTheme.Colors.background)
                     .listRowSeparatorTint(ToffeeTheme.Colors.hairline)
                 }
@@ -65,6 +87,17 @@ struct LocalPlaylistDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button {
+                        Task {
+                            let added = await viewModel.addAllAvailableSongs(to: playlist, in: modelContext)
+                            infoBanner = added > 0
+                                ? "Added \(added) available song\(added == 1 ? "" : "s") to \(playlist.name)."
+                                : "All available library songs are already in \(playlist.name)."
+                        }
+                    } label: {
+                        Label("Add All Available Songs", systemImage: "music.note.list")
+                    }
+
                     Button {
                         isShowingOfflineManager = true
                     } label: {
@@ -117,6 +150,23 @@ struct LocalPlaylistDetailView: View {
         }
         .sheet(isPresented: $isShowingOfflineManager) {
             OfflineMusicManagerSheet()
+        }
+        .sheet(item: $entryToShift) { entry in
+            ShiftTrackToPlaylistSheet(
+                trackTitle: entry.title,
+                sourcePlaylist: playlist,
+                otherPlaylists: allPlaylists.filter { $0.id != playlist.id },
+                onSelectDestination: { target in
+                    viewModel.moveTrack(entry, from: playlist, to: target, in: modelContext)
+                    infoBanner = "Moved \"\(entry.title)\" to \(target.name)."
+                },
+                onCreateNewAndMove: { newName in
+                    let newPlaylist = LocalPlaylist(name: newName)
+                    modelContext.insert(newPlaylist)
+                    viewModel.moveTrack(entry, from: playlist, to: newPlaylist, in: modelContext)
+                    infoBanner = "Moved \"\(entry.title)\" to \(newPlaylist.name)."
+                }
+            )
         }
         .fileImporter(
             isPresented: Binding(
@@ -267,6 +317,85 @@ struct ApplePlaylistDetailView: View {
         .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 84) }
         .task {
             tracks = await viewModel.fetchTracks(for: playlist)
+        }
+    }
+}
+
+private struct ShiftTrackToPlaylistSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let trackTitle: String
+    let sourcePlaylist: LocalPlaylist
+    let otherPlaylists: [LocalPlaylist]
+    let onSelectDestination: (LocalPlaylist) -> Void
+    let onCreateNewAndMove: (String) -> Void
+
+    @State private var newPlaylistName: String = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    if otherPlaylists.isEmpty {
+                        Text("No other playlists yet. Create one below to shift this song into it.")
+                            .font(ToffeeTypography.caption)
+                            .foregroundStyle(ToffeeTheme.Colors.secondaryText)
+                    } else {
+                        ForEach(otherPlaylists) { target in
+                            Button {
+                                onSelectDestination(target)
+                                dismiss()
+                            } label: {
+                                HStack(spacing: ToffeeTheme.Spacing.md) {
+                                    ArtworkView(
+                                        artwork: nil,
+                                        imageData: target.customArtworkData,
+                                        title: target.name,
+                                        size: 40,
+                                        cornerRadius: ToffeeTheme.Radius.sm
+                                    )
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(target.name)
+                                            .font(ToffeeTypography.trackTitle)
+                                            .foregroundStyle(ToffeeTheme.Colors.primaryText)
+                                        Text("\(target.tracks.count) tracks")
+                                            .font(ToffeeTypography.caption)
+                                            .foregroundStyle(ToffeeTheme.Colors.secondaryText)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "arrow.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(ToffeeTheme.Colors.accent)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                } header: {
+                    Text("Move \"\(trackTitle)\" from \(sourcePlaylist.name) to:")
+                }
+
+                Section("Or Create New Playlist") {
+                    TextField("New Playlist Name", text: $newPlaylistName)
+                    Button("Create & Move Song") {
+                        let trimmed = newPlaylistName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !trimmed.isEmpty else { return }
+                        onCreateNewAndMove(trimmed)
+                        dismiss()
+                    }
+                    .foregroundStyle(ToffeeTheme.Colors.accent)
+                    .disabled(newPlaylistName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(ToffeePaperBackground())
+            .navigationTitle("Shift Song")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
         }
     }
 }

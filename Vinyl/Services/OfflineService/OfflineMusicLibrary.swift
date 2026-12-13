@@ -496,7 +496,7 @@ final class OfflineMusicLibrary {
         in context: ModelContext? = nil,
         defaults: UserDefaults = .standard
     ) async {
-        let importKey = "toffee.didImportBundledHindi.v1"
+        let importKey = "toffee.didImportBundledHindi.v2"
         guard !defaults.bool(forKey: importKey) else { return }
 
         guard let bundledFolder = Bundle.main.resourceURL?.appendingPathComponent("hindi-music", isDirectory: true),
@@ -609,6 +609,15 @@ final class OfflineMusicLibrary {
             hindiPlaylist.tracks.append(entry)
             nextOrder += 1
         }
+        let godsIDs = Set(
+            playlists
+                .filter { $0.name.caseInsensitiveCompare("Gods") == .orderedSame }
+                .flatMap { $0.tracks.map(\.musicItemID) }
+        )
+        let extraOfflineTracks = fetchPlayableTracks(in: targetContext)
+            .filter { !godsIDs.contains($0.id) }
+        _ = addAllAvailableSongs(to: hindiPlaylist, additionalTracks: extraOfflineTracks, in: targetContext)
+
         hindiPlaylist.summary = "Offline Hindi collection · \(hindiPlaylist.tracks.count) tracks"
         hindiPlaylist.updatedAt = .now
 
@@ -698,6 +707,54 @@ final class OfflineMusicLibrary {
         if didMutate {
             try? targetContext.save()
         }
+    }
+
+    /// Adds all playable offline tracks (plus authorized local iPhone MediaLibrary tracks when available)
+    /// into the given `LocalPlaylist`, skipping any tracks already present.
+    @discardableResult
+    func addAllAvailableSongs(
+        to playlist: LocalPlaylist,
+        additionalTracks: [TrackItem] = [],
+        in context: ModelContext? = nil
+    ) -> Int {
+        let targetContext = context ?? PersistenceController.shared.mainContext
+        let offline = fetchPlayableTracks(in: targetContext)
+        let combined = offline + additionalTracks
+
+        var existingIDs = Set(playlist.tracks.map(\.musicItemID))
+        var existingTitles = Set(playlist.tracks.map { Self.normalize($0.title) })
+        var nextOrder = (playlist.tracks.map(\.sortOrder).max() ?? -1) + 1
+        var addedCount = 0
+
+        for track in combined {
+            let normTitle = Self.normalize(track.title)
+            guard !existingIDs.contains(track.id), !existingTitles.contains(normTitle) else {
+                continue
+            }
+            existingIDs.insert(track.id)
+            existingTitles.insert(normTitle)
+
+            let entry = LocalPlaylistTrack(
+                musicItemID: track.id,
+                title: track.title,
+                artistName: track.artistName,
+                albumTitle: track.albumTitle,
+                duration: track.duration,
+                localAudioFileName: track.localAudioFileName,
+                localArtworkFileName: track.localArtworkFileName,
+                sortOrder: nextOrder,
+                playlist: playlist
+            )
+            playlist.tracks.append(entry)
+            nextOrder += 1
+            addedCount += 1
+        }
+
+        if addedCount > 0 {
+            playlist.updatedAt = .now
+            try? targetContext.save()
+        }
+        return addedCount
     }
 
     /// Directly attaches a picked local audio file to a specific placeholder `OfflineTrack`

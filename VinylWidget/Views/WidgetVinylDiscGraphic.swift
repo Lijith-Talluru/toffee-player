@@ -194,7 +194,7 @@ struct WidgetToffeePoseView: View {
     private var imageName: String {
         switch theme {
         case .singingDark:
-            return "ToffeeSinging"
+            return frameIndex.isMultiple(of: 2) ? "ToffeeSinging" : "ToffeeMascot"
         case .sleepyDark:
             return "ToffeeSleeping"
         case .cozyPaper:
@@ -207,8 +207,8 @@ struct WidgetToffeePoseView: View {
     private var subtleTilt: Double {
         guard frameIndex > 0 else { return 0 }
         switch frameIndex % 4 {
-        case 1: return 2.5
-        case 3: return -2.5
+        case 1: return 4.5
+        case 3: return -4.5
         default: return 0
         }
     }

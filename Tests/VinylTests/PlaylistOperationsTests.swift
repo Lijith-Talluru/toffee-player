@@ -45,4 +45,30 @@ final class PlaylistOperationsTests: XCTestCase {
         playlists = try context.fetch(FetchDescriptor<LocalPlaylist>())
         XCTAssertTrue(playlists.isEmpty)
     }
+
+    func testMoveTrackShiftsBetweenPlaylists() throws {
+        let container = try PersistenceController.makeContainer(inMemory: true)
+        let context = container.mainContext
+
+        let viewModel = PlaylistsViewModel(
+            musicService: PreviewMusicService(),
+            playbackService: PreviewPlaybackService(),
+            authService: PreviewAuthorizationService()
+        )
+
+        let source = LocalPlaylist(name: "Hindi")
+        let destination = LocalPlaylist(name: "Gods")
+        context.insert(source)
+        context.insert(destination)
+
+        viewModel.addTrack(PreviewFixtures.tracks[0], to: source, in: context)
+        viewModel.addTrack(PreviewFixtures.tracks[1], to: source, in: context)
+        let entryToShift = try XCTUnwrap(source.sortedTracks.first)
+
+        viewModel.moveTrack(entryToShift, from: source, to: destination, in: context)
+
+        XCTAssertEqual(source.sortedTracks.count, 1)
+        XCTAssertEqual(destination.sortedTracks.count, 1)
+        XCTAssertEqual(destination.sortedTracks.first?.title, PreviewFixtures.tracks[0].title)
+    }
 }

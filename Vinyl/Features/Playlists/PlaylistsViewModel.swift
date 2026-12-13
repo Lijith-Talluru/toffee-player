@@ -134,6 +134,50 @@ final class PlaylistsViewModel {
         try? context.save()
     }
 
+    /// Shifts a single track from `sourcePlaylist` into `destinationPlaylist` without duplicating it.
+    func moveTrack(
+        _ entry: LocalPlaylistTrack,
+        from sourcePlaylist: LocalPlaylist,
+        to destinationPlaylist: LocalPlaylist,
+        in context: ModelContext
+    ) {
+        guard sourcePlaylist.id != destinationPlaylist.id else { return }
+
+        let alreadyInDestination = destinationPlaylist.tracks.contains { $0.musicItemID == entry.musicItemID }
+        if !alreadyInDestination {
+            let nextOrder = (destinationPlaylist.tracks.map(\.sortOrder).max() ?? -1) + 1
+            let copied = LocalPlaylistTrack(
+                musicItemID: entry.musicItemID,
+                title: entry.title,
+                artistName: entry.artistName,
+                albumTitle: entry.albumTitle,
+                duration: entry.duration,
+                artworkURLString: entry.artworkURLString,
+                localAudioFileName: entry.localAudioFileName,
+                localArtworkFileName: entry.localArtworkFileName,
+                sortOrder: nextOrder,
+                playlist: destinationPlaylist
+            )
+            destinationPlaylist.tracks.append(copied)
+            destinationPlaylist.updatedAt = .now
+        }
+
+        sourcePlaylist.tracks.removeAll { $0.id == entry.id }
+        context.delete(entry)
+        normalizeSortOrder(for: sourcePlaylist.sortedTracks)
+        sourcePlaylist.updatedAt = .now
+        try? context.save()
+    }
+
+    func addAllAvailableSongs(to playlist: LocalPlaylist, in context: ModelContext) async -> Int {
+        let librarySongs = (try? await musicService.fetchLibrarySongs(limit: 500)) ?? []
+        return OfflineMusicLibrary.shared.addAllAvailableSongs(
+            to: playlist,
+            additionalTracks: librarySongs,
+            in: context
+        )
+    }
+
     func playLocalPlaylist(_ playlist: LocalPlaylist, startingAt index: Int = 0) {
         let tracks = playlist.sortedTracks.map { $0.toTrackItem() }
         guard !tracks.isEmpty else { return }

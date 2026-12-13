@@ -13,18 +13,13 @@ public enum AppGroupConfig {
     public static let nowPlayingDeepLinkURL = URL(string: "vinyl://nowplaying")!
 
     public static var isAppGroupEnabled: Bool {
-        #if APP_GROUPS_ENABLED
-        return true
-        #else
-        return false
-        #endif
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) != nil
     }
 
-    /// Returns the shared App Group container when enabled and provisioned,
+    /// Returns the shared App Group container when provisioned by Xcode/Apple Developer Team,
     /// falling back to the local application support directory otherwise.
     public static func sharedContainerURL() -> URL {
-        if isAppGroupEnabled,
-           let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) {
+        if let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) {
             return groupURL
         }
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first

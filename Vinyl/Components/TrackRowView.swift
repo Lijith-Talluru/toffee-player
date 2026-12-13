@@ -9,6 +9,7 @@ struct TrackRowView: View {
     var showArtwork: Bool = true
     var onTap: () -> Void
     var onAddToPlaylist: (() -> Void)? = nil
+    var onMoveToPlaylist: (() -> Void)? = nil
     var onPlayNext: (() -> Void)? = nil
     var onAddToQueue: (() -> Void)? = nil
 
@@ -98,6 +99,11 @@ struct TrackRowView: View {
             if let onAddToPlaylist {
                 Button(action: onAddToPlaylist) {
                     Label("Add to Playlist", systemImage: "plus.square.on.square")
+                }
+            }
+            if let onMoveToPlaylist {
+                Button(action: onMoveToPlaylist) {
+                    Label("Move to Another Playlist", systemImage: "arrow.right.arrow.left")
                 }
             }
         }
