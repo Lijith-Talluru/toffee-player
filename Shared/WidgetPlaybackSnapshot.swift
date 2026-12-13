@@ -38,6 +38,20 @@ public struct WidgetPlaybackSnapshot: Codable, Sendable, Equatable {
         trackID == nil && title.isEmpty
     }
 
+    public var progressFraction: Double {
+        guard duration > 0 else { return 0 }
+        return min(max(elapsedTime / duration, 0), 1)
+    }
+
+    public var timerInterval: ClosedRange<Date>? {
+        guard isPlaying, duration > 0 else { return nil }
+        let clampedElapsed = max(0, min(elapsedTime, duration))
+        let start = updatedAt.addingTimeInterval(-clampedElapsed)
+        let end = start.addingTimeInterval(duration)
+        guard end > start else { return nil }
+        return start...end
+    }
+
     public static let idle = WidgetPlaybackSnapshot(
         trackID: nil,
         title: "Toffee Player",

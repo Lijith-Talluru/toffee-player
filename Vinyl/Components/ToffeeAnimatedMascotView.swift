@@ -247,7 +247,8 @@ struct ToffeeAnimatedMascotView: View {
     @ViewBuilder
     private func puppetCanvas(pose: ToffeePuppetPose) -> some View {
         let u = size / 500.0
-        let showsMusicPose = pose.showHeadphones || pose.expression == .happy || puppetState == .singing
+        let isSinging = puppetState == .singing
+        let showsMusicPose = pose.showHeadphones || pose.expression == .happy
         let hopLiftRatio = max(0, min(1, -pose.bodyOffsetY / 18.0))
         let squashX = max(0.95, min(1.05, 1.0 - (pose.bodyScaleY - 1.0) * 0.45))
 
@@ -265,13 +266,19 @@ struct ToffeeAnimatedMascotView: View {
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .opacity(showsMusicPose ? 0 : 1)
+                    .opacity((!isSinging && !showsMusicPose) ? 1 : 0)
 
                 Image("ToffeeHappyHeadphones")
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .opacity(showsMusicPose ? 1 : 0)
+                    .opacity((!isSinging && showsMusicPose) ? 1 : 0)
+
+                Image("ToffeeSinging")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .opacity(isSinging ? 1 : 0)
             }
             .frame(width: size * 0.90, height: size * 0.90)
             .scaleEffect(x: squashX, y: pose.bodyScaleY, anchor: .bottom)

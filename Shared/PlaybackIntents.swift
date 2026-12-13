@@ -10,7 +10,7 @@ public enum PlaybackIntentError: Error, CustomLocalizedStringResourceConvertible
     public var localizedStringResource: LocalizedStringResource {
         switch self {
         case .playerUnavailable:
-            return "Toffee Player is not ready yet. Open the app once to connect Apple Music."
+            return "Toffee Player is not ready yet. Open the app once to load your music."
         case .noActiveTrack:
             return "No music is currently queued in Toffee Player."
         case .playlistNotFound:
@@ -69,6 +69,20 @@ public struct TogglePlayPauseIntent: SetValueIntent, AudioPlaybackIntent {
     @MainActor
     public func perform() async throws -> some IntentResult {
         try await PlaybackIntentBridge.shared.requireHandler().setPlaybackStateFromIntent(isPlaying: value)
+        reloadAllWidgetSurfaces()
+        return .result()
+    }
+}
+
+public struct ToggleWidgetPlaybackIntent: AudioPlaybackIntent {
+    public static var title: LocalizedStringResource = "Toggle Playback"
+    public static var description = IntentDescription("Toggles play or pause in Toffee Player.")
+
+    public init() {}
+
+    @MainActor
+    public func perform() async throws -> some IntentResult {
+        try await PlaybackIntentBridge.shared.requireHandler().togglePlayPauseFromIntent()
         reloadAllWidgetSurfaces()
         return .result()
     }

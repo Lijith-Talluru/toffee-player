@@ -40,6 +40,8 @@ final class PlaybackSnapshotTests: XCTestCase {
 
         let loadedArtwork = store.loadArtworkData(for: loaded)
         XCTAssertEqual(loadedArtwork, fakeJPEG)
+        XCTAssertEqual(loaded.progressFraction, 120.0 / 562.0, accuracy: 0.001)
+        XCTAssertNotNil(loaded.timerInterval)
     }
 
     func testClearRemovesSnapshotAndArtwork() throws {

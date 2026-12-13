@@ -75,14 +75,19 @@ struct WidgetVinylDiscGraphic: View {
     }
 }
 
-/// Square album sleeve featuring Happy Toffee mascot as hero when idle,
-/// or crisp album art paired with a Happy Toffee corner companion badge when active.
+/// Square album sleeve featuring Singing Toffee mascot as hero when no cover art exists,
+/// or crisp album art paired with a Singing Toffee companion badge when active.
 struct WidgetAlbumSleeveView: View {
     @Environment(\.colorScheme) private var colorScheme
     let artworkData: Data?
     let size: CGFloat
     var cornerRadius: CGFloat = 12
     var showCompanionBadge: Bool = true
+    var preferSingingMascot: Bool = true
+
+    private var mascotImageName: String {
+        preferSingingMascot ? "ToffeeSinging" : "ToffeeMascot"
+    }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -96,10 +101,10 @@ struct WidgetAlbumSleeveView: View {
                         colorScheme == .dark
                             ? Color(red: 0.133, green: 0.133, blue: 0.133)
                             : Color(red: 0.980, green: 0.969, blue: 0.945)
-                        Image("ToffeeMascot")
+                        Image(mascotImageName)
                             .resizable()
                             .scaledToFit()
-                            .padding(size * 0.06)
+                            .padding(size * 0.04)
                     }
                 }
             }
@@ -114,11 +119,15 @@ struct WidgetAlbumSleeveView: View {
             }
 
             if showCompanionBadge, artworkData != nil {
-                Image("ToffeeMascot")
+                Image(mascotImageName)
                     .resizable()
-                    .scaledToFill()
-                    .frame(width: max(22, size * 0.34), height: max(22, size * 0.34))
-                    .clipShape(Circle())
+                    .scaledToFit()
+                    .padding(3)
+                    .frame(width: max(26, size * 0.40), height: max(26, size * 0.40))
+                    .background(
+                        colorScheme == .dark ? Color(red: 0.11, green: 0.11, blue: 0.11) : Color(red: 0.980, green: 0.969, blue: 0.945),
+                        in: Circle()
+                    )
                     .overlay {
                         Circle()
                             .strokeBorder(
@@ -129,6 +138,112 @@ struct WidgetAlbumSleeveView: View {
                     .offset(x: 4, y: 4)
             }
         }
+    }
+}
+
+/// Live-updating playback progress & elapsed/total status bar for Home Screen widgets.
+struct WidgetMusicStatusBar: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let snapshot: WidgetPlaybackSnapshot
+    var showTimestamps: Bool = true
+    var compact: Bool = false
+
+    var body: some View {
+        VStack(spacing: compact ? 3 : 5) {
+            if let interval = snapshot.timerInterval {
+                ProgressView(timerInterval: interval, countsDown: false) {
+                    EmptyView()
+                } currentValueLabel: {
+                    EmptyView()
+                }
+                .tint(WidgetPalette.accent(colorScheme))
+            } else {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(WidgetPalette.controlBackground(colorScheme))
+                            .frame(height: compact ? 3 : 4)
+                        Capsule()
+                            .fill(WidgetPalette.accent(colorScheme))
+                            .frame(width: proxy.size.width * snapshot.progressFraction, height: compact ? 3 : 4)
+                    }
+                }
+                .frame(height: compact ? 3 : 4)
+            }
+
+            if showTimestamps {
+                HStack {
+                    Text(snapshot.duration > 0 ? Self.format(snapshot.elapsedTime) : "0:00")
+                        .font(.system(size: compact ? 9 : 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(WidgetPalette.secondaryText(colorScheme))
+                    Spacer(minLength: 4)
+                    Text(snapshot.duration > 0 ? Self.format(snapshot.duration) : "OFFLINE")
+                        .font(.system(size: compact ? 9 : 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(WidgetPalette.secondaryText(colorScheme))
+                }
+            }
+        }
+    }
+
+    private static func format(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+        let total = Int(seconds.rounded(.down))
+        let mins = total / 60
+        let secs = total % 60
+        return String(format: "%d:%02d", mins, secs)
+    }
+}
+
+/// Interactive transport controls (`Previous`, `Play/Pause`, `Next`) shared across widgets.
+/// Uses `SetValueIntent` when App Groups is enabled, and `ToggleWidgetPlaybackIntent` on
+/// Personal Team builds so background play/pause still toggles reliably.
+struct WidgetPlaybackControlsRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let isPlaying: Bool
+    var buttonSize: CGFloat = 32
+    var playButtonSize: CGFloat = 36
+    var spacing: CGFloat = 10
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            Button(intent: PreviousTrackIntent()) {
+                Image(systemName: "backward.fill")
+                    .font(.system(size: buttonSize * 0.42, weight: .semibold))
+                    .foregroundStyle(WidgetPalette.primaryText(colorScheme))
+                    .frame(width: buttonSize, height: buttonSize)
+                    .background(WidgetPalette.controlBackground(colorScheme), in: Circle())
+            }
+            .buttonStyle(.plain)
+
+            if AppGroupConfig.isAppGroupEnabled {
+                Button(intent: TogglePlayPauseIntent(value: !isPlaying)) {
+                    playPauseLabel
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button(intent: ToggleWidgetPlaybackIntent()) {
+                    playPauseLabel
+                }
+                .buttonStyle(.plain)
+            }
+
+            Button(intent: NextTrackIntent()) {
+                Image(systemName: "forward.fill")
+                    .font(.system(size: buttonSize * 0.42, weight: .semibold))
+                    .foregroundStyle(WidgetPalette.primaryText(colorScheme))
+                    .frame(width: buttonSize, height: buttonSize)
+                    .background(WidgetPalette.controlBackground(colorScheme), in: Circle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var playPauseLabel: some View {
+        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+            .font(.system(size: playButtonSize * 0.42, weight: .semibold))
+            .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
+            .frame(width: playButtonSize, height: playButtonSize)
+            .background(WidgetPalette.accent(colorScheme), in: Circle())
     }
 }
 
