@@ -12,6 +12,7 @@ struct MiniPlayerBar: View {
             HStack(spacing: ToffeeTheme.Spacing.md) {
                 ArtworkView(
                     artwork: track.artwork,
+                    mediaPersistentID: track.mediaPersistentID,
                     title: track.title,
                     size: 40,
                     cornerRadius: ToffeeTheme.Radius.sm,

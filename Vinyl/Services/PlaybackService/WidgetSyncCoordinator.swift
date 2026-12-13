@@ -85,7 +85,7 @@ final class WidgetSyncCoordinator {
         } else {
             let sanitizedID = sanitizeFileName(track.id)
             let candidateFileName = "art-\(sanitizedID).jpg"
-            if let downloaded = await fetchDownsampledArtworkJPEG(for: track.artwork) {
+            if let downloaded = await fetchDownsampledArtworkJPEG(for: track) {
                 artworkData = downloaded
                 artworkFileName = candidateFileName
                 cachedTrackID = track.id
@@ -119,23 +119,28 @@ final class WidgetSyncCoordinator {
         ControlCenter.shared.reloadControls(ofKind: AppGroupConfig.controlWidgetKind)
     }
 
-    private func fetchDownsampledArtworkJPEG(for artwork: Artwork?) async -> Data? {
-        guard let artwork,
-              let url = artwork.url(width: 360, height: 360) else {
-            return nil
-        }
-
-        do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-                  let image = UIImage(data: data) else {
+    private func fetchDownsampledArtworkJPEG(for track: TrackItem) async -> Data? {
+        if let artwork = track.artwork,
+           let url = artwork.url(width: 360, height: 360) {
+            do {
+                let (data, response) = try await URLSession.shared.data(from: url)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                      let image = UIImage(data: data) else {
+                    return nil
+                }
+                return ImageDownsampler.jpegData(from: image, maxDimension: 360, quality: 0.82)
+            } catch {
+                logger.debug("Artwork fetch skipped: \(error.localizedDescription)")
                 return nil
             }
-            return ImageDownsampler.jpegData(from: image, maxDimension: 360, quality: 0.82)
-        } catch {
-            logger.debug("Artwork fetch skipped: \(error.localizedDescription)")
-            return nil
         }
+
+        if let persistentID = track.mediaPersistentID,
+           let localImage = MediaLibraryBridge.artworkImage(forMediaItemID: persistentID, size: CGSize(width: 360, height: 360)) {
+            return ImageDownsampler.jpegData(from: localImage, maxDimension: 360, quality: 0.82)
+        }
+
+        return nil
     }
 
     private func sanitizeFileName(_ raw: String) -> String {

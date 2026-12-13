@@ -51,7 +51,7 @@ struct AlbumDetailView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+        .background(ToffeePaperBackground())
         .navigationTitle(album.title)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 84) }
@@ -64,7 +64,13 @@ struct AlbumDetailView: View {
 
     private var albumHeader: some View {
         VStack(spacing: ToffeeTheme.Spacing.md) {
-            ArtworkView(artwork: album.artwork, title: album.title, size: 224, cornerRadius: ToffeeTheme.Radius.lg)
+            ArtworkView(
+                artwork: album.artwork,
+                mediaPersistentID: album.mediaPersistentID,
+                title: album.title,
+                size: 224,
+                cornerRadius: ToffeeTheme.Radius.lg
+            )
 
             VStack(spacing: 4) {
                 Text(album.title)

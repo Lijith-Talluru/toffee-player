@@ -16,7 +16,13 @@ struct TrackRowView: View {
         Button(action: onTap) {
             HStack(spacing: ToffeeTheme.Spacing.md) {
                 if showArtwork {
-                    ArtworkView(artwork: track.artwork, title: track.title, size: 48, cornerRadius: ToffeeTheme.Radius.sm)
+                    ArtworkView(
+                        artwork: track.artwork,
+                        mediaPersistentID: track.mediaPersistentID,
+                        title: track.title,
+                        size: 48,
+                        cornerRadius: ToffeeTheme.Radius.sm
+                    )
                 } else if let trackNumber {
                     Text("\(trackNumber)")
                         .font(ToffeeTypography.monoTime)

@@ -26,7 +26,7 @@ struct SearchView: View {
                     resultsList
                 }
             }
-            .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+            .background(ToffeePaperBackground())
             .navigationTitle("Search")
             .searchable(
                 text: Binding(
@@ -128,7 +128,12 @@ struct SearchView: View {
                     ForEach(viewModel.results.albums) { album in
                         NavigationLink(value: album) {
                             HStack(spacing: ToffeeTheme.Spacing.md) {
-                                ArtworkView(artwork: album.artwork, title: album.title, size: 48)
+                                ArtworkView(
+                                    artwork: album.artwork,
+                                    mediaPersistentID: album.mediaPersistentID,
+                                    title: album.title,
+                                    size: 48
+                                )
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(album.title)
                                         .font(ToffeeTypography.trackTitle)
@@ -152,6 +157,7 @@ struct SearchView: View {
                             HStack(spacing: ToffeeTheme.Spacing.md) {
                                 ArtworkView(
                                     artwork: artist.artwork,
+                                    mediaPersistentID: artist.mediaPersistentID,
                                     title: artist.name,
                                     size: 44,
                                     cornerRadius: 22,
@@ -176,7 +182,12 @@ struct SearchView: View {
                             viewModel.playPlaylist(playlist)
                         } label: {
                             HStack(spacing: ToffeeTheme.Spacing.md) {
-                                ArtworkView(artwork: playlist.artwork, title: playlist.name, size: 48)
+                                ArtworkView(
+                                    artwork: playlist.artwork,
+                                    mediaPersistentID: playlist.mediaPersistentID,
+                                    title: playlist.name,
+                                    size: 48
+                                )
                                 Text(playlist.name)
                                     .font(ToffeeTypography.trackTitle)
                                     .foregroundStyle(ToffeeTheme.Colors.primaryText)

@@ -9,6 +9,7 @@ struct TrackItem: Identifiable, Hashable, Sendable {
     let albumTitle: String?
     let duration: TimeInterval
     let artwork: Artwork?
+    let mediaPersistentID: UInt64?
     let song: Song?
     let track: Track?
     let isPlayable: Bool
@@ -20,6 +21,7 @@ struct TrackItem: Identifiable, Hashable, Sendable {
         albumTitle: String? = nil,
         duration: TimeInterval = 0,
         artwork: Artwork? = nil,
+        mediaPersistentID: UInt64? = nil,
         song: Song? = nil,
         track: Track? = nil,
         isPlayable: Bool = true
@@ -30,6 +32,7 @@ struct TrackItem: Identifiable, Hashable, Sendable {
         self.albumTitle = albumTitle
         self.duration = duration
         self.artwork = artwork
+        self.mediaPersistentID = mediaPersistentID
         self.song = song
         self.track = track
         self.isPlayable = isPlayable
@@ -42,6 +45,7 @@ struct TrackItem: Identifiable, Hashable, Sendable {
         self.albumTitle = song.albumTitle
         self.duration = song.duration ?? 0
         self.artwork = song.artwork
+        self.mediaPersistentID = nil
         self.song = song
         self.track = .song(song)
         self.isPlayable = song.playParameters != nil
@@ -54,6 +58,7 @@ struct TrackItem: Identifiable, Hashable, Sendable {
         self.albumTitle = track.albumTitle
         self.duration = track.duration ?? 0
         self.artwork = track.artwork
+        self.mediaPersistentID = nil
         if case .song(let song) = track {
             self.song = song
         } else {

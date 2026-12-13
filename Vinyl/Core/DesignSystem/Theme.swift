@@ -7,22 +7,22 @@ import UIKit
 /// Toffee's cream and warm brown fur tones serve as the sole subtle accent.
 enum ToffeeTheme {
     enum Colors {
-        // Adaptive primary matte surfaces
+        // Adaptive primary matte surfaces (warm Japanese washi paper in light; matte ink in dark)
         static let background = adaptive(
-            light: UIColor(red: 0.973, green: 0.969, blue: 0.953, alpha: 1), // #F8F7F3 Warm White
+            light: UIColor(red: 0.953, green: 0.929, blue: 0.886, alpha: 1), // #F3EDE2 Warm Washi Paper
             dark: UIColor(red: 0.067, green: 0.067, blue: 0.067, alpha: 1)   // #111111 Matte Black
         )
         static let elevatedSurface = adaptive(
-            light: UIColor(red: 0.933, green: 0.925, blue: 0.898, alpha: 1), // #EEECE5 Ivory
+            light: UIColor(red: 0.918, green: 0.886, blue: 0.827, alpha: 1), // #EAE2D3 Tactile Linen
             dark: UIColor(red: 0.102, green: 0.102, blue: 0.102, alpha: 1)   // #1A1A1A Deep Charcoal
         )
         static let cardSurface = adaptive(
-            light: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 1), // #FFFFFF White
+            light: UIColor(red: 0.980, green: 0.969, blue: 0.945, alpha: 1), // #FAF7F1 Soft Cream Paper
             dark: UIColor(red: 0.133, green: 0.133, blue: 0.133, alpha: 1)   // #222222 Matte Card
         )
         static let hairline = adaptive(
-            light: UIColor(red: 0.067, green: 0.067, blue: 0.067, alpha: 0.08),
-            dark: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 0.09)
+            light: UIColor(red: 0.102, green: 0.094, blue: 0.082, alpha: 0.13), // Crisp sumi-ink rule
+            dark: UIColor(red: 1.000, green: 1.000, blue: 1.000, alpha: 0.10)
         )
 
         // Adaptive typography ink

@@ -64,6 +64,7 @@ struct ArtistDetailView: View {
                                     VStack(alignment: .leading, spacing: ToffeeTheme.Spacing.sm) {
                                         ArtworkView(
                                             artwork: album.artwork,
+                                            mediaPersistentID: album.mediaPersistentID,
                                             title: album.title,
                                             size: 152,
                                             cornerRadius: ToffeeTheme.Radius.md
@@ -95,7 +96,7 @@ struct ArtistDetailView: View {
             }
             .padding(.bottom, 100)
         }
-        .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+        .background(ToffeePaperBackground())
         .navigationTitle(artist.name)
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -109,6 +110,7 @@ struct ArtistDetailView: View {
         VStack(spacing: ToffeeTheme.Spacing.md) {
             ArtworkView(
                 artwork: artist.artwork,
+                mediaPersistentID: artist.mediaPersistentID,
                 title: artist.name,
                 size: 132,
                 cornerRadius: 66,

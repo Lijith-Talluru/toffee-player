@@ -51,7 +51,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+            .background(ToffeePaperBackground())
             .navigationTitle("Library")
             .searchable(text: $viewModel.filterText, prompt: "Filter songs, albums, artists")
             .navigationDestination(for: AlbumItem.self) { album in

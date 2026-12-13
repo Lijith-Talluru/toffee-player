@@ -9,6 +9,7 @@ struct ArtistsListView: View {
                 HStack(spacing: ToffeeTheme.Spacing.md) {
                     ArtworkView(
                         artwork: artist.artwork,
+                        mediaPersistentID: artist.mediaPersistentID,
                         title: artist.name,
                         size: 48,
                         cornerRadius: 24,

@@ -71,7 +71,7 @@ struct PlaylistsEmbeddedView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(ToffeeTheme.Colors.background)
+        .background(ToffeePaperBackground())
         .sheet(isPresented: $isCreatingPlaylist) {
             PlaylistEditorSheet(
                 mode: .create,
@@ -141,7 +141,13 @@ private struct ApplePlaylistRow: View {
 
     var body: some View {
         HStack(spacing: ToffeeTheme.Spacing.md) {
-            ArtworkView(artwork: playlist.artwork, title: playlist.name, size: 52, cornerRadius: ToffeeTheme.Radius.sm)
+            ArtworkView(
+                artwork: playlist.artwork,
+                mediaPersistentID: playlist.mediaPersistentID,
+                title: playlist.name,
+                size: 52,
+                cornerRadius: ToffeeTheme.Radius.sm
+            )
             VStack(alignment: .leading, spacing: 3) {
                 Text(playlist.name)
                     .font(ToffeeTypography.trackTitle)

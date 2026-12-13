@@ -9,6 +9,7 @@ struct AlbumItem: Identifiable, Hashable, Sendable {
     let trackCount: Int
     let releaseDate: Date?
     let artwork: Artwork?
+    let mediaPersistentID: UInt64?
     let album: Album?
 
     init(
@@ -18,6 +19,7 @@ struct AlbumItem: Identifiable, Hashable, Sendable {
         trackCount: Int = 0,
         releaseDate: Date? = nil,
         artwork: Artwork? = nil,
+        mediaPersistentID: UInt64? = nil,
         album: Album? = nil
     ) {
         self.id = id
@@ -26,6 +28,7 @@ struct AlbumItem: Identifiable, Hashable, Sendable {
         self.trackCount = trackCount
         self.releaseDate = releaseDate
         self.artwork = artwork
+        self.mediaPersistentID = mediaPersistentID
         self.album = album
     }
 
@@ -36,6 +39,7 @@ struct AlbumItem: Identifiable, Hashable, Sendable {
         self.trackCount = album.trackCount
         self.releaseDate = album.releaseDate
         self.artwork = album.artwork
+        self.mediaPersistentID = nil
         self.album = album
     }
 

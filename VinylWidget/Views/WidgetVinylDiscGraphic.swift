@@ -75,8 +75,9 @@ struct WidgetVinylDiscGraphic: View {
     }
 }
 
-/// Square album sleeve with Toffee mascot fallback when idle.
+/// Square album sleeve with Happy Toffee mascot fallback when idle.
 struct WidgetAlbumSleeveView: View {
+    @Environment(\.colorScheme) private var colorScheme
     let artworkData: Data?
     let size: CGFloat
     var cornerRadius: CGFloat = 10
@@ -88,9 +89,15 @@ struct WidgetAlbumSleeveView: View {
                     .resizable()
                     .scaledToFill()
             } else {
-                Image("ToffeeLogo")
-                    .resizable()
-                    .scaledToFill()
+                ZStack {
+                    colorScheme == .dark
+                        ? Color(red: 0.133, green: 0.133, blue: 0.133)
+                        : Color(red: 0.953, green: 0.929, blue: 0.886)
+                    Image("ToffeeMascot")
+                        .resizable()
+                        .scaledToFit()
+                        .padding(size * 0.10)
+                }
             }
         }
         .frame(width: size, height: size)

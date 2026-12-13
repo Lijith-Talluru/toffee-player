@@ -51,7 +51,7 @@ struct LocalPlaylistDetailView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+        .background(ToffeePaperBackground())
         .environment(\.editMode, $editMode)
         .navigationTitle(playlist.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -170,7 +170,13 @@ struct ApplePlaylistDetailView: View {
     var body: some View {
         List {
             VStack(spacing: ToffeeTheme.Spacing.md) {
-                ArtworkView(artwork: playlist.artwork, title: playlist.name, size: 196, cornerRadius: ToffeeTheme.Radius.lg)
+                ArtworkView(
+                    artwork: playlist.artwork,
+                    mediaPersistentID: playlist.mediaPersistentID,
+                    title: playlist.name,
+                    size: 196,
+                    cornerRadius: ToffeeTheme.Radius.lg
+                )
                 Text(playlist.name)
                     .font(ToffeeTypography.trackTitleLarge)
                     .foregroundStyle(ToffeeTheme.Colors.primaryText)
@@ -214,7 +220,7 @@ struct ApplePlaylistDetailView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+        .background(ToffeePaperBackground())
         .navigationTitle(playlist.name)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 84) }

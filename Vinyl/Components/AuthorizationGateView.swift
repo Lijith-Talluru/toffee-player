@@ -55,10 +55,10 @@ struct AuthorizationGateView: View {
         .padding(ToffeeTheme.Spacing.xl)
         .frame(maxWidth: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: ToffeeTheme.Radius.lg, style: .continuous)
-                .fill(ToffeeTheme.Colors.elevatedSurface)
+            RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
+                .fill(ToffeeTheme.Colors.cardSurface)
                 .overlay {
-                    RoundedRectangle(cornerRadius: ToffeeTheme.Radius.lg, style: .continuous)
+                    RoundedRectangle(cornerRadius: ToffeeTheme.Radius.md, style: .continuous)
                         .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 1)
                 }
         )

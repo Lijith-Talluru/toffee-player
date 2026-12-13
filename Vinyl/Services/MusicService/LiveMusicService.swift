@@ -1,75 +1,154 @@
 import Foundation
+import MediaPlayer
 import MusicKit
 
-/// Live MusicKit implementation querying the user's Apple Music library,
-/// recently played history, and catalog/library search.
+/// Live music library service supporting MusicKit (Full Capabilities) with automatic
+/// fallback to Apple's official `MediaPlayer` (`MPMediaQuery`) on Free Personal Team builds.
 @MainActor
 final class LiveMusicService: MusicServicing {
     func fetchRecentlyPlayed() async throws -> [TrackItem] {
         try ensureAuthorized()
-        var request = MusicRecentlyPlayedRequest<Song>()
-        request.limit = 20
-        let response = try await request.response()
-        return response.items.map(TrackItem.init(song:))
+        if MusicAuthorization.currentStatus == .authorized {
+            do {
+                var request = MusicRecentlyPlayedRequest<Song>()
+                request.limit = 20
+                let response = try await request.response()
+                return response.items.map(TrackItem.init(song:))
+            } catch {
+                if MPMediaLibrary.authorizationStatus() == .authorized {
+                    return MediaLibraryBridge.fetchRecentlyPlayed()
+                }
+                throw error
+            }
+        }
+        return MediaLibraryBridge.fetchRecentlyPlayed()
     }
 
     func fetchRecentlyAddedAlbums() async throws -> [AlbumItem] {
         try ensureAuthorized()
-        var request = MusicLibraryRequest<Album>()
-        request.sort(by: \.libraryAddedDate, ascending: false)
-        request.limit = 20
-        let response = try await request.response()
-        return response.items.map(AlbumItem.init(album:))
+        if MusicAuthorization.currentStatus == .authorized {
+            do {
+                var request = MusicLibraryRequest<Album>()
+                request.sort(by: \.libraryAddedDate, ascending: false)
+                request.limit = 20
+                let response = try await request.response()
+                return response.items.map(AlbumItem.init(album:))
+            } catch {
+                if MPMediaLibrary.authorizationStatus() == .authorized {
+                    return MediaLibraryBridge.fetchRecentlyAddedAlbums()
+                }
+                throw error
+            }
+        }
+        return MediaLibraryBridge.fetchRecentlyAddedAlbums()
     }
 
     func fetchLibrarySongs(limit: Int) async throws -> [TrackItem] {
         try ensureAuthorized()
-        var request = MusicLibraryRequest<Song>()
-        request.sort(by: \.title, ascending: true)
-        request.limit = limit
-        let response = try await request.response()
-        return response.items.map(TrackItem.init(song:))
+        if MusicAuthorization.currentStatus == .authorized {
+            do {
+                var request = MusicLibraryRequest<Song>()
+                request.sort(by: \.title, ascending: true)
+                request.limit = limit
+                let response = try await request.response()
+                return response.items.map(TrackItem.init(song:))
+            } catch {
+                if MPMediaLibrary.authorizationStatus() == .authorized {
+                    return MediaLibraryBridge.fetchLibrarySongs(limit: limit)
+                }
+                throw error
+            }
+        }
+        return MediaLibraryBridge.fetchLibrarySongs(limit: limit)
     }
 
     func fetchLibraryAlbums(limit: Int) async throws -> [AlbumItem] {
         try ensureAuthorized()
-        var request = MusicLibraryRequest<Album>()
-        request.sort(by: \.title, ascending: true)
-        request.limit = limit
-        let response = try await request.response()
-        return response.items.map(AlbumItem.init(album:))
+        if MusicAuthorization.currentStatus == .authorized {
+            do {
+                var request = MusicLibraryRequest<Album>()
+                request.sort(by: \.title, ascending: true)
+                request.limit = limit
+                let response = try await request.response()
+                return response.items.map(AlbumItem.init(album:))
+            } catch {
+                if MPMediaLibrary.authorizationStatus() == .authorized {
+                    return MediaLibraryBridge.fetchLibraryAlbums(limit: limit)
+                }
+                throw error
+            }
+        }
+        return MediaLibraryBridge.fetchLibraryAlbums(limit: limit)
     }
 
     func fetchLibraryArtists(limit: Int) async throws -> [ArtistItem] {
         try ensureAuthorized()
-        var request = MusicLibraryRequest<Artist>()
-        request.sort(by: \.name, ascending: true)
-        request.limit = limit
-        let response = try await request.response()
-        return response.items.map(ArtistItem.init(artist:))
+        if MusicAuthorization.currentStatus == .authorized {
+            do {
+                var request = MusicLibraryRequest<Artist>()
+                request.sort(by: \.name, ascending: true)
+                request.limit = limit
+                let response = try await request.response()
+                return response.items.map(ArtistItem.init(artist:))
+            } catch {
+                if MPMediaLibrary.authorizationStatus() == .authorized {
+                    return MediaLibraryBridge.fetchLibraryArtists(limit: limit)
+                }
+                throw error
+            }
+        }
+        return MediaLibraryBridge.fetchLibraryArtists(limit: limit)
     }
 
     func fetchLibraryPlaylists(limit: Int) async throws -> [PlaylistItem] {
         try ensureAuthorized()
-        var request = MusicLibraryRequest<Playlist>()
-        request.sort(by: \.name, ascending: true)
-        request.limit = limit
-        let response = try await request.response()
-        return response.items.map(PlaylistItem.init(playlist:))
+        if MusicAuthorization.currentStatus == .authorized {
+            do {
+                var request = MusicLibraryRequest<Playlist>()
+                request.sort(by: \.name, ascending: true)
+                request.limit = limit
+                let response = try await request.response()
+                return response.items.map(PlaylistItem.init(playlist:))
+            } catch {
+                if MPMediaLibrary.authorizationStatus() == .authorized {
+                    return MediaLibraryBridge.fetchLibraryPlaylists(limit: limit)
+                }
+                throw error
+            }
+        }
+        return MediaLibraryBridge.fetchLibraryPlaylists(limit: limit)
     }
 
     func fetchTracks(for album: AlbumItem) async throws -> [TrackItem] {
         try ensureAuthorized()
-        guard let mkAlbum = album.album else { return [] }
-        let detailed = try await mkAlbum.with([.tracks])
-        return detailed.tracks?.map(TrackItem.init(track:)) ?? []
+        if let mkAlbum = album.album {
+            do {
+                let detailed = try await mkAlbum.with([.tracks])
+                return detailed.tracks?.map(TrackItem.init(track:)) ?? []
+            } catch {
+                if MPMediaLibrary.authorizationStatus() == .authorized {
+                    return MediaLibraryBridge.fetchTracks(for: album)
+                }
+                throw error
+            }
+        }
+        return MediaLibraryBridge.fetchTracks(for: album)
     }
 
     func fetchTracks(for playlist: PlaylistItem) async throws -> [TrackItem] {
         try ensureAuthorized()
-        guard let mkPlaylist = playlist.playlist else { return [] }
-        let detailed = try await mkPlaylist.with([.tracks])
-        return detailed.tracks?.map(TrackItem.init(track:)) ?? []
+        if let mkPlaylist = playlist.playlist {
+            do {
+                let detailed = try await mkPlaylist.with([.tracks])
+                return detailed.tracks?.map(TrackItem.init(track:)) ?? []
+            } catch {
+                if MPMediaLibrary.authorizationStatus() == .authorized {
+                    return MediaLibraryBridge.fetchTracks(for: playlist)
+                }
+                throw error
+            }
+        }
+        return MediaLibraryBridge.fetchTracks(for: playlist)
     }
 
     func fetchDetail(for artist: ArtistItem) async throws -> ArtistDetailResult {
@@ -82,6 +161,10 @@ final class LiveMusicService: MusicServicing {
             if !topSongs.isEmpty || !albums.isEmpty {
                 return ArtistDetailResult(popularTracks: topSongs, albums: albums)
             }
+        }
+
+        if artist.mediaPersistentID != nil && MPMediaLibrary.authorizationStatus() == .authorized {
+            return MediaLibraryBridge.fetchDetail(for: artist)
         }
 
         // Library fallback when an Artist instance lacks catalog relationships
@@ -99,56 +182,59 @@ final class LiveMusicService: MusicServicing {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .empty }
 
-        // Always search user's library (includes existing library playlists & personal library items).
-        var libraryRequest = MusicLibrarySearchRequest(
-            term: trimmed,
-            types: [Song.self, Album.self, Artist.self, Playlist.self]
-        )
-        libraryRequest.limit = limit
+        if MusicAuthorization.currentStatus == .authorized {
+            var libraryRequest = MusicLibrarySearchRequest(
+                term: trimmed,
+                types: [Song.self, Album.self, Artist.self, Playlist.self]
+            )
+            libraryRequest.limit = limit
 
-        // Also search the Apple Music catalog; if catalog search fails (e.g., offline or limited entitlement),
-        // fall back cleanly to library results rather than failing the entire search.
-        var catalogRequest = MusicCatalogSearchRequest(
-            term: trimmed,
-            types: [Song.self, Album.self, Artist.self, Playlist.self]
-        )
-        catalogRequest.limit = limit
+            var catalogRequest = MusicCatalogSearchRequest(
+                term: trimmed,
+                types: [Song.self, Album.self, Artist.self, Playlist.self]
+            )
+            catalogRequest.limit = limit
 
-        let libraryResponse = try? await libraryRequest.response()
-        let catalogResponse = try? await catalogRequest.response()
+            let libraryResponse = try? await libraryRequest.response()
+            let catalogResponse = try? await catalogRequest.response()
 
-        if libraryResponse == nil && catalogResponse == nil {
-            // Re-run primary catalog request to surface the real MusicKit error clearly.
-            _ = try await catalogRequest.response()
+            if libraryResponse != nil || catalogResponse != nil {
+                let songs = deduplicated(
+                    (libraryResponse?.songs.map(TrackItem.init(song:)) ?? [])
+                        + (catalogResponse?.songs.map(TrackItem.init(song:)) ?? [])
+                )
+                let albums = deduplicated(
+                    (libraryResponse?.albums.map(AlbumItem.init(album:)) ?? [])
+                        + (catalogResponse?.albums.map(AlbumItem.init(album:)) ?? [])
+                )
+                let artists = deduplicated(
+                    (libraryResponse?.artists.map(ArtistItem.init(artist:)) ?? [])
+                        + (catalogResponse?.artists.map(ArtistItem.init(artist:)) ?? [])
+                )
+                let playlists = deduplicated(
+                    (libraryResponse?.playlists.map(PlaylistItem.init(playlist:)) ?? [])
+                        + (catalogResponse?.playlists.map(PlaylistItem.init(playlist:)) ?? [])
+                )
+
+                return SearchResultsBundle(
+                    songs: songs,
+                    albums: albums,
+                    artists: artists,
+                    playlists: playlists
+                )
+            }
         }
 
-        let songs = deduplicated(
-            (libraryResponse?.songs.map(TrackItem.init(song:)) ?? [])
-                + (catalogResponse?.songs.map(TrackItem.init(song:)) ?? [])
-        )
-        let albums = deduplicated(
-            (libraryResponse?.albums.map(AlbumItem.init(album:)) ?? [])
-                + (catalogResponse?.albums.map(AlbumItem.init(album:)) ?? [])
-        )
-        let artists = deduplicated(
-            (libraryResponse?.artists.map(ArtistItem.init(artist:)) ?? [])
-                + (catalogResponse?.artists.map(ArtistItem.init(artist:)) ?? [])
-        )
-        let playlists = deduplicated(
-            (libraryResponse?.playlists.map(PlaylistItem.init(playlist:)) ?? [])
-                + (catalogResponse?.playlists.map(PlaylistItem.init(playlist:)) ?? [])
-        )
+        if MPMediaLibrary.authorizationStatus() == .authorized {
+            return MediaLibraryBridge.search(query: trimmed, limit: limit)
+        }
 
-        return SearchResultsBundle(
-            songs: songs,
-            albums: albums,
-            artists: artists,
-            playlists: playlists
-        )
+        throw MusicServiceError.unauthorized
     }
 
     private func ensureAuthorized() throws {
-        guard MusicAuthorization.currentStatus == .authorized else {
+        guard MusicAuthorization.currentStatus == .authorized
+            || MPMediaLibrary.authorizationStatus() == .authorized else {
             throw MusicServiceError.unauthorized
         }
     }

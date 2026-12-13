@@ -102,7 +102,7 @@ struct SettingsView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+            .background(ToffeePaperBackground())
             .navigationTitle("Settings")
             .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 84) }
             .sheet(isPresented: $isShowingDiagnostics) {

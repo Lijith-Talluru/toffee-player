@@ -6,17 +6,20 @@ struct ArtistItem: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let artwork: Artwork?
+    let mediaPersistentID: UInt64?
     let artist: Artist?
 
     init(
         id: String,
         name: String,
         artwork: Artwork? = nil,
+        mediaPersistentID: UInt64? = nil,
         artist: Artist? = nil
     ) {
         self.id = id
         self.name = name
         self.artwork = artwork
+        self.mediaPersistentID = mediaPersistentID
         self.artist = artist
     }
 
@@ -24,6 +27,7 @@ struct ArtistItem: Identifiable, Hashable, Sendable {
         self.id = artist.id.rawValue
         self.name = artist.name
         self.artwork = artist.artwork
+        self.mediaPersistentID = nil
         self.artist = artist
     }
 

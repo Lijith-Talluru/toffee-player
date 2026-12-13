@@ -20,6 +20,7 @@ struct AlbumsGridView: View {
                                 VStack(alignment: .leading, spacing: ToffeeTheme.Spacing.sm) {
                                     ArtworkView(
                                         artwork: album.artwork,
+                                        mediaPersistentID: album.mediaPersistentID,
                                         title: album.title,
                                         size: 164,
                                         cornerRadius: ToffeeTheme.Radius.md
@@ -50,6 +51,7 @@ struct AlbumsGridView: View {
                         HStack(spacing: ToffeeTheme.Spacing.md) {
                             ArtworkView(
                                 artwork: album.artwork,
+                                mediaPersistentID: album.mediaPersistentID,
                                 title: album.title,
                                 size: 54,
                                 cornerRadius: ToffeeTheme.Radius.sm

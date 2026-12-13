@@ -49,7 +49,7 @@ struct HomeView: View {
                 .padding(.top, ToffeeTheme.Spacing.sm)
                 .padding(.bottom, 108)
             }
-            .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+            .background(ToffeePaperBackground())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
@@ -192,6 +192,7 @@ struct HomeView: View {
             HStack(spacing: ToffeeTheme.Spacing.md) {
                 ArtworkView(
                     artwork: track.artwork,
+                    mediaPersistentID: track.mediaPersistentID,
                     title: track.title,
                     size: 56,
                     cornerRadius: ToffeeTheme.Radius.sm
@@ -268,7 +269,13 @@ private struct HomeTrackCard: View {
     var body: some View {
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: ToffeeTheme.Spacing.sm) {
-                ArtworkView(artwork: track.artwork, title: track.title, size: 144, cornerRadius: ToffeeTheme.Radius.md)
+                ArtworkView(
+                    artwork: track.artwork,
+                    mediaPersistentID: track.mediaPersistentID,
+                    title: track.title,
+                    size: 144,
+                    cornerRadius: ToffeeTheme.Radius.md
+                )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(track.title)
                         .font(ToffeeTypography.trackTitle)
@@ -291,7 +298,13 @@ private struct HomeAlbumCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: ToffeeTheme.Spacing.sm) {
-            ArtworkView(artwork: album.artwork, title: album.title, size: 152, cornerRadius: ToffeeTheme.Radius.md)
+            ArtworkView(
+                artwork: album.artwork,
+                mediaPersistentID: album.mediaPersistentID,
+                title: album.title,
+                size: 152,
+                cornerRadius: ToffeeTheme.Radius.md
+            )
             VStack(alignment: .leading, spacing: 2) {
                 Text(album.title)
                     .font(ToffeeTypography.trackTitle)
@@ -314,7 +327,13 @@ private struct HomePlaylistCard: View {
     var body: some View {
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: ToffeeTheme.Spacing.sm) {
-                ArtworkView(artwork: playlist.artwork, title: playlist.name, size: 144, cornerRadius: ToffeeTheme.Radius.md)
+                ArtworkView(
+                    artwork: playlist.artwork,
+                    mediaPersistentID: playlist.mediaPersistentID,
+                    title: playlist.name,
+                    size: 144,
+                    cornerRadius: ToffeeTheme.Radius.md
+                )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.name)
                         .font(ToffeeTypography.trackTitle)

@@ -41,29 +41,25 @@ final class HomeViewModel {
         isLoading = true
         defer { isLoading = false }
 
-        do {
-            async let recentTracksTask = musicService.fetchRecentlyPlayed()
-            async let recentAlbumsTask = musicService.fetchRecentlyAddedAlbums()
-            async let songsTask = musicService.fetchLibrarySongs(limit: 16)
-            async let albumsTask = musicService.fetchLibraryAlbums(limit: 16)
-            async let playlistsTask = musicService.fetchLibraryPlaylists(limit: 16)
+        async let recentTracksTask = try? musicService.fetchRecentlyPlayed()
+        async let recentAlbumsTask = try? musicService.fetchRecentlyAddedAlbums()
+        async let songsTask = try? musicService.fetchLibrarySongs(limit: 16)
+        async let albumsTask = try? musicService.fetchLibraryAlbums(limit: 16)
+        async let playlistsTask = try? musicService.fetchLibraryPlaylists(limit: 16)
 
-            let (recentTracks, recentAlbums, songs, albums, playlists) = try await (
-                recentTracksTask,
-                recentAlbumsTask,
-                songsTask,
-                albumsTask,
-                playlistsTask
-            )
+        let (recentTracks, recentAlbums, songs, albums, playlists) = await (
+            recentTracksTask,
+            recentAlbumsTask,
+            songsTask,
+            albumsTask,
+            playlistsTask
+        )
 
-            self.recentlyPlayed = recentTracks
-            self.recentlyAddedAlbums = recentAlbums
-            self.favouriteSongs = Array(songs.prefix(10))
-            self.favouriteAlbums = Array(albums.prefix(10))
-            self.libraryPlaylists = playlists
-        } catch {
-            self.errorMessage = error.localizedDescription
-        }
+        self.recentlyPlayed = recentTracks ?? []
+        self.recentlyAddedAlbums = recentAlbums ?? []
+        self.favouriteSongs = Array((songs ?? []).prefix(10))
+        self.favouriteAlbums = Array((albums ?? []).prefix(10))
+        self.libraryPlaylists = playlists ?? []
     }
 
     func requestAuthorization() {

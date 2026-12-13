@@ -8,6 +8,7 @@ struct VinylDiscView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     let artwork: Artwork?
+    var mediaPersistentID: UInt64? = nil
     let trackID: String
     let trackTitle: String
     let isPlaying: Bool
@@ -18,6 +19,7 @@ struct VinylDiscView: View {
 
     init(
         artwork: Artwork?,
+        mediaPersistentID: UInt64? = nil,
         trackID: String = "",
         trackTitle: String,
         isPlaying: Bool,
@@ -25,6 +27,7 @@ struct VinylDiscView: View {
         showTonearm: Bool = false
     ) {
         self.artwork = artwork
+        self.mediaPersistentID = mediaPersistentID
         self.trackID = trackID.isEmpty ? trackTitle : trackID
         self.trackTitle = trackTitle
         self.isPlaying = isPlaying
@@ -96,6 +99,7 @@ struct VinylDiscView: View {
         ZStack {
             ArtworkView(
                 artwork: artwork,
+                mediaPersistentID: mediaPersistentID,
                 title: trackTitle,
                 size: diameter * 0.40,
                 cornerRadius: diameter * 0.20,

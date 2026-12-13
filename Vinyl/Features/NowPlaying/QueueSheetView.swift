@@ -85,7 +85,7 @@ struct QueueSheetView: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .background(ToffeeTheme.Colors.background.ignoresSafeArea())
+            .background(ToffeePaperBackground())
             .environment(\.editMode, $editMode)
             .navigationTitle("Queue")
             .navigationBarTitleDisplayMode(.inline)

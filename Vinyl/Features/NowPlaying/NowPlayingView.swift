@@ -16,7 +16,7 @@ struct NowPlayingView: View {
         let track = snapshot.currentTrack
 
         ZStack {
-            ToffeeTheme.Colors.background.ignoresSafeArea()
+            ToffeePaperBackground()
 
             VStack(spacing: ToffeeTheme.Spacing.md) {
                 headerBar(track: track)
@@ -122,6 +122,7 @@ struct NowPlayingView: View {
                 if preferences.nowPlayingStyle == .vinylDisc {
                     VinylDiscView(
                         artwork: track?.artwork,
+                        mediaPersistentID: track?.mediaPersistentID,
                         trackID: track?.id ?? "none",
                         trackTitle: track?.title ?? "No Record Loaded",
                         isPlaying: isPlaying,
@@ -131,6 +132,7 @@ struct NowPlayingView: View {
                 } else {
                     ArtworkView(
                         artwork: track?.artwork,
+                        mediaPersistentID: track?.mediaPersistentID,
                         title: track?.title ?? "Toffee Player",
                         size: stageSize * 0.94,
                         cornerRadius: ToffeeTheme.Radius.lg,

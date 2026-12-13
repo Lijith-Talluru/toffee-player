@@ -15,6 +15,7 @@ struct PlaylistItem: Identifiable, Hashable, Sendable {
     let source: Source
     let isEditable: Bool
     let artwork: Artwork?
+    let mediaPersistentID: UInt64?
     let playlist: Playlist?
 
     init(
@@ -24,6 +25,7 @@ struct PlaylistItem: Identifiable, Hashable, Sendable {
         source: Source,
         isEditable: Bool,
         artwork: Artwork? = nil,
+        mediaPersistentID: UInt64? = nil,
         playlist: Playlist? = nil
     ) {
         self.id = id
@@ -32,6 +34,7 @@ struct PlaylistItem: Identifiable, Hashable, Sendable {
         self.source = source
         self.isEditable = isEditable
         self.artwork = artwork
+        self.mediaPersistentID = mediaPersistentID
         self.playlist = playlist
     }
 
@@ -42,6 +45,7 @@ struct PlaylistItem: Identifiable, Hashable, Sendable {
         self.source = .appleMusicLibrary
         self.isEditable = false
         self.artwork = playlist.artwork
+        self.mediaPersistentID = nil
         self.playlist = playlist
     }
 

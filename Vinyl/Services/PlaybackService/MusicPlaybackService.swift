@@ -1,17 +1,23 @@
 import Combine
 import Foundation
+import MediaPlayer
 import MusicKit
 import Observation
 import OSLog
 @preconcurrency import SwiftData
 
-/// Live playback engine backed by `ApplicationMusicPlayer.shared`.
-/// Keeps an isolated in-app queue, observes player state & queue transitions,
-/// and throttles `playbackTime` updates only while actively playing.
+/// Live playback engine backed by `ApplicationMusicPlayer.shared` with automatic
+/// `MPMusicPlayerController.applicationMusicPlayer` fallback for Free Personal Team builds.
 @MainActor
 @Observable
 final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
+    private enum PlaybackBackend {
+        case musicKit
+        case mediaPlayer
+    }
+
     private let player = ApplicationMusicPlayer.shared
+    private let mpPlayer = MPMusicPlayerController.applicationMusicPlayer
     private let audioSessionCoordinator: AudioSessionCoordinator
     private let logger = Logger(subsystem: "com.personal.vinyl.player", category: "Playback")
 
@@ -20,13 +26,17 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
     /// Optional callback invoked in Phase 7 to sync App Group widget snapshots.
     var onSnapshotDidChange: ((PlaybackStateSnapshot) -> Void)?
 
+    private var activeBackend: PlaybackBackend = .musicKit
+    private var mediaQueueItems: [MPMediaItem] = []
     private var cancellables = Set<AnyCancellable>()
+    private var mediaObservers: [NSObjectProtocol] = []
     private var timeUpdateTask: Task<Void, Never>?
     private var shouldResumeAfterInterruption = false
 
     init(audioSessionCoordinator: AudioSessionCoordinator? = nil) {
         self.audioSessionCoordinator = audioSessionCoordinator ?? AudioSessionCoordinator()
         observePlayer()
+        observeMediaPlayer()
         observeAudioSessionEvents()
         syncFromPlayer(notifyExternalObservers: false)
     }
@@ -43,50 +53,98 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
         try ensureCanPlay()
         guard !tracks.isEmpty else { throw MusicServiceError.itemUnavailable }
 
-        let resolvedSongs = try await resolveSongs(from: tracks)
-        guard !resolvedSongs.isEmpty else {
-            throw MusicServiceError.itemUnavailable
+        // Use MediaPlayer directly when tracks come from MPMediaLibrary on Personal Team
+        let hasMediaItems = tracks.contains(where: { $0.mediaPersistentID != nil })
+        if !hasMediaItems, MusicAuthorization.currentStatus == .authorized {
+            do {
+                let resolvedSongs = try await resolveSongs(from: tracks)
+                if !resolvedSongs.isEmpty {
+                    let targetID = tracks.indices.contains(index) ? tracks[index].id : tracks[0].id
+                    let startingSong = resolvedSongs.first(where: { $0.id.rawValue == targetID }) ?? resolvedSongs[0]
+
+                    try audioSessionCoordinator.configurePlaybackSession()
+                    if activeBackend == .mediaPlayer {
+                        mpPlayer.stop()
+                    }
+                    activeBackend = .musicKit
+                    player.queue = ApplicationMusicPlayer.Queue(for: resolvedSongs, startingAt: startingSong)
+                    try await playQueuePrepared()
+                    return
+                }
+            } catch {
+                guard MPMediaLibrary.authorizationStatus() == .authorized else { throw error }
+            }
         }
 
-        let targetID = tracks.indices.contains(index) ? tracks[index].id : tracks[0].id
-        let startingSong = resolvedSongs.first(where: { $0.id.rawValue == targetID }) ?? resolvedSongs[0]
-
-        try audioSessionCoordinator.configurePlaybackSession()
-        player.queue = ApplicationMusicPlayer.Queue(for: resolvedSongs, startingAt: startingSong)
-        try await playQueuePrepared()
+        let resolvedMedia = resolveMediaItems(from: tracks)
+        guard !resolvedMedia.isEmpty else {
+            throw MusicServiceError.itemUnavailable
+        }
+        try await playMediaItems(resolvedMedia, startingAt: index, originalTracks: tracks)
     }
 
     func play(album: AlbumItem, startingAt trackIndex: Int) async throws {
         try ensureCanPlay()
-        guard let mkAlbum = album.album else { throw MusicServiceError.itemUnavailable }
-
-        let detailed = try await mkAlbum.with([.tracks])
-        let tracks = detailed.tracks?.map(TrackItem.init(track:)) ?? []
-        if tracks.isEmpty {
-            try audioSessionCoordinator.configurePlaybackSession()
-            player.queue = [mkAlbum]
-            try await playQueuePrepared()
-        } else {
-            try await play(tracks: tracks, startingAt: trackIndex)
+        if let mkAlbum = album.album {
+            do {
+                let detailed = try await mkAlbum.with([.tracks])
+                let tracks = detailed.tracks?.map(TrackItem.init(track:)) ?? []
+                if tracks.isEmpty {
+                    try audioSessionCoordinator.configurePlaybackSession()
+                    activeBackend = .musicKit
+                    player.queue = [mkAlbum]
+                    try await playQueuePrepared()
+                } else {
+                    try await play(tracks: tracks, startingAt: trackIndex)
+                }
+                return
+            } catch {
+                guard MPMediaLibrary.authorizationStatus() == .authorized else { throw error }
+            }
         }
+
+        let tracks = MediaLibraryBridge.fetchTracks(for: album)
+        try await play(tracks: tracks, startingAt: trackIndex)
     }
 
     func play(playlist: PlaylistItem, startingAt trackIndex: Int) async throws {
         try ensureCanPlay()
-        guard let mkPlaylist = playlist.playlist else { throw MusicServiceError.itemUnavailable }
-
-        let detailed = try await mkPlaylist.with([.tracks])
-        let tracks = detailed.tracks?.map(TrackItem.init(track:)) ?? []
-        if tracks.isEmpty {
-            try audioSessionCoordinator.configurePlaybackSession()
-            player.queue = [mkPlaylist]
-            try await playQueuePrepared()
-        } else {
-            try await play(tracks: tracks, startingAt: trackIndex)
+        if let mkPlaylist = playlist.playlist {
+            do {
+                let detailed = try await mkPlaylist.with([.tracks])
+                let tracks = detailed.tracks?.map(TrackItem.init(track:)) ?? []
+                if tracks.isEmpty {
+                    try audioSessionCoordinator.configurePlaybackSession()
+                    activeBackend = .musicKit
+                    player.queue = [mkPlaylist]
+                    try await playQueuePrepared()
+                } else {
+                    try await play(tracks: tracks, startingAt: trackIndex)
+                }
+                return
+            } catch {
+                guard MPMediaLibrary.authorizationStatus() == .authorized else { throw error }
+            }
         }
+
+        let tracks = MediaLibraryBridge.fetchTracks(for: playlist)
+        try await play(tracks: tracks, startingAt: trackIndex)
     }
 
     func togglePlayPause() async throws {
+        if activeBackend == .mediaPlayer {
+            if mpPlayer.playbackState == .playing {
+                pause()
+            } else {
+                try ensureCanPlay()
+                try audioSessionCoordinator.configurePlaybackSession()
+                try await mpPlayer.prepareToPlay()
+                mpPlayer.play()
+                syncFromPlayer()
+            }
+            return
+        }
+
         if player.state.playbackStatus == .playing {
             pause()
         } else {
@@ -97,16 +155,34 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
     }
 
     func pause() {
-        player.pause()
+        if activeBackend == .mediaPlayer {
+            mpPlayer.pause()
+        } else {
+            player.pause()
+        }
         syncFromPlayer()
     }
 
     func skipToNext() async throws {
+        if activeBackend == .mediaPlayer {
+            mpPlayer.skipToNextItem()
+            syncFromPlayer()
+            return
+        }
         try await player.skipToNextEntry()
         syncFromPlayer()
     }
 
     func skipToPrevious() async throws {
+        if activeBackend == .mediaPlayer {
+            if mpPlayer.currentPlaybackTime > 3.0 {
+                mpPlayer.currentPlaybackTime = 0
+            } else {
+                mpPlayer.skipToPreviousItem()
+            }
+            syncFromPlayer()
+            return
+        }
         if player.playbackTime > 3.0 {
             player.playbackTime = 0
             syncFromPlayer()
@@ -118,18 +194,41 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
 
     func seek(to time: TimeInterval) {
         let clamped = max(0, min(time, snapshot.duration))
-        player.playbackTime = clamped
+        if activeBackend == .mediaPlayer {
+            mpPlayer.currentPlaybackTime = clamped
+        } else {
+            player.playbackTime = clamped
+        }
         snapshot.elapsedTime = clamped
         onSnapshotDidChange?(snapshot)
     }
 
     func toggleShuffle() {
+        if activeBackend == .mediaPlayer {
+            mpPlayer.shuffleMode = (mpPlayer.shuffleMode == .off) ? .songs : .off
+            syncFromPlayer()
+            return
+        }
         let current = player.state.shuffleMode ?? .off
         player.state.shuffleMode = (current == .off) ? .songs : .off
         syncFromPlayer()
     }
 
     func cycleRepeatMode() {
+        if activeBackend == .mediaPlayer {
+            switch mpPlayer.repeatMode {
+            case .none, .default:
+                mpPlayer.repeatMode = .all
+            case .all:
+                mpPlayer.repeatMode = .one
+            case .one:
+                mpPlayer.repeatMode = .none
+            @unknown default:
+                mpPlayer.repeatMode = .none
+            }
+            syncFromPlayer()
+            return
+        }
         switch player.state.repeatMode {
         case .none, nil:
             player.state.repeatMode = .all
@@ -155,8 +254,15 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
 
     func enqueueNext(_ track: TrackItem) async throws {
         try ensureCanPlay()
-        if player.queue.entries.isEmpty {
+        if snapshot.queueItems.isEmpty {
             try await play(tracks: [track], startingAt: 0)
+            return
+        }
+        if activeBackend == .mediaPlayer {
+            var items = snapshot.queueItems
+            let insertAt = min((snapshot.currentQueueIndex ?? 0) + 1, items.count)
+            items.insert(track, at: insertAt)
+            try await rebuildQueuePreservingPlayback(items: items, activeIndex: snapshot.currentQueueIndex ?? 0)
             return
         }
         guard let song = try await resolveSongs(from: [track]).first else {
@@ -168,8 +274,14 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
 
     func enqueueLater(_ track: TrackItem) async throws {
         try ensureCanPlay()
-        if player.queue.entries.isEmpty {
+        if snapshot.queueItems.isEmpty {
             try await play(tracks: [track], startingAt: 0)
+            return
+        }
+        if activeBackend == .mediaPlayer {
+            var items = snapshot.queueItems
+            items.append(track)
+            try await rebuildQueuePreservingPlayback(items: items, activeIndex: snapshot.currentQueueIndex ?? 0)
             return
         }
         guard let song = try await resolveSongs(from: [track]).first else {
@@ -213,19 +325,46 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
 
     private func clearUpNext(includeCurrent: Bool) async throws {
         if includeCurrent || snapshot.currentTrack == nil {
-            player.pause()
-            player.queue = []
+            if activeBackend == .mediaPlayer {
+                mpPlayer.stop()
+                mediaQueueItems = []
+            } else {
+                player.pause()
+                player.queue = []
+            }
             syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
             return
         }
 
         if let current = snapshot.currentTrack {
-            let currentIdx = snapshot.currentQueueIndex ?? 0
-            try await rebuildQueuePreservingPlayback(items: [current], activeIndex: min(0, currentIdx))
+            try await rebuildQueuePreservingPlayback(items: [current], activeIndex: 0)
         }
     }
 
     private func rebuildQueuePreservingPlayback(items: [TrackItem], activeIndex: Int) async throws {
+        if activeBackend == .mediaPlayer {
+            let wasPlaying = mpPlayer.playbackState == .playing
+            let savedTime = mpPlayer.currentPlaybackTime
+            let resolvedMedia = resolveMediaItems(from: items)
+            guard !resolvedMedia.isEmpty else {
+                mpPlayer.stop()
+                mediaQueueItems = []
+                syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
+                return
+            }
+            mediaQueueItems = resolvedMedia
+            let targetItem = resolvedMedia.indices.contains(activeIndex) ? resolvedMedia[activeIndex] : resolvedMedia[0]
+            mpPlayer.setQueue(with: MPMediaItemCollection(items: resolvedMedia))
+            mpPlayer.nowPlayingItem = targetItem
+            if wasPlaying {
+                try await mpPlayer.prepareToPlay()
+                mpPlayer.play()
+                if savedTime > 0 { mpPlayer.currentPlaybackTime = savedTime }
+            }
+            syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
+            return
+        }
+
         let wasPlaying = player.state.playbackStatus == .playing
         let savedTime = player.playbackTime
         let songs = try await resolveSongs(from: items)
@@ -249,53 +388,53 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
     // MARK: - PlaybackIntentHandling (Widget / Control Center / Action Button)
 
     func setPlaybackStateFromIntent(isPlaying: Bool) async throws {
+        let currentlyPlaying = isCurrentlyPlaying
         if isPlaying {
-            if player.state.playbackStatus == .playing {
+            if currentlyPlaying {
                 syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
                 return
             }
-            if player.queue.entries.isEmpty {
+            let hasActiveQueue = (activeBackend == .mediaPlayer) ? !mediaQueueItems.isEmpty : !player.queue.entries.isEmpty
+            if !hasActiveQueue {
                 let lastSnapshot = SharedNowPlayingStore.shared.loadSnapshot()
                 guard let lastTrackID = lastSnapshot.trackID else {
                     throw PlaybackIntentError.noActiveTrack
                 }
+                let parsedPersistentID = UInt64(lastTrackID.replacingOccurrences(of: "mp-", with: ""))
                 let placeholder = TrackItem(
                     id: lastTrackID,
                     title: lastSnapshot.title,
                     artistName: lastSnapshot.artist,
                     albumTitle: lastSnapshot.albumTitle,
-                    duration: lastSnapshot.duration
+                    duration: lastSnapshot.duration,
+                    mediaPersistentID: parsedPersistentID
                 )
                 try await play(tracks: [placeholder], startingAt: 0)
             } else {
-                try ensureCanPlay()
-                try audioSessionCoordinator.configurePlaybackSession()
-                try await playQueuePrepared()
+                try await togglePlayPause()
             }
         } else {
-            if player.state.playbackStatus == .playing
-                || player.state.playbackStatus == .seekingForward
-                || player.state.playbackStatus == .seekingBackward {
-                player.pause()
+            if currentlyPlaying {
+                pause()
+            } else {
+                syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
             }
-            syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
         }
     }
 
     func togglePlayPauseFromIntent() async throws {
-        let shouldPlay = player.state.playbackStatus != .playing
-        try await setPlaybackStateFromIntent(isPlaying: shouldPlay)
+        try await setPlaybackStateFromIntent(isPlaying: !isCurrentlyPlaying)
     }
 
     func skipToNextFromIntent() async throws {
-        guard !player.queue.entries.isEmpty else {
+        guard !snapshot.queueItems.isEmpty else {
             throw PlaybackIntentError.noActiveTrack
         }
         try await skipToNext()
     }
 
     func skipToPreviousFromIntent() async throws {
-        guard !player.queue.entries.isEmpty else {
+        guard !snapshot.queueItems.isEmpty else {
             throw PlaybackIntentError.noActiveTrack
         }
         try await skipToPrevious()
@@ -321,6 +460,15 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
                 throw PlaybackIntentError.noActiveTrack
             }
             try await play(tracks: tracks, startingAt: 0)
+        } else if let rawID = id.hasPrefix("mp-pl-") ? UInt64(id.dropFirst(6)) : nil {
+            let playlist = PlaylistItem(
+                id: id,
+                name: "Playlist",
+                source: .appleMusicLibrary,
+                isEditable: false,
+                mediaPersistentID: rawID
+            )
+            try await play(playlist: playlist, startingAt: 0)
         } else {
             var request = MusicLibraryRequest<Playlist>()
             request.filter(matching: \.id, equalTo: MusicItemID(id))
@@ -334,6 +482,57 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
 
     // MARK: - Private Helpers
 
+    private var isCurrentlyPlaying: Bool {
+        activeBackend == .mediaPlayer
+            ? mpPlayer.playbackState == .playing
+            : player.state.playbackStatus == .playing
+    }
+
+    private func playMediaItems(_ items: [MPMediaItem], startingAt index: Int, originalTracks: [TrackItem]) async throws {
+        try audioSessionCoordinator.configurePlaybackSession()
+        if activeBackend == .musicKit {
+            player.pause()
+        }
+        activeBackend = .mediaPlayer
+        mediaQueueItems = items
+
+        let targetTitle = originalTracks.indices.contains(index) ? originalTracks[index].title : items[0].title
+        let targetItem = items.first(where: { $0.title == targetTitle }) ?? items[0]
+
+        mpPlayer.setQueue(with: MPMediaItemCollection(items: items))
+        mpPlayer.nowPlayingItem = targetItem
+        do {
+            try await mpPlayer.prepareToPlay()
+            mpPlayer.play()
+            syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
+        } catch {
+            logger.error("MediaPlayer play failed: \(error.localizedDescription)")
+            throw MusicServiceError.playbackFailed(error.localizedDescription)
+        }
+    }
+
+    private func resolveMediaItems(from tracks: [TrackItem]) -> [MPMediaItem] {
+        var resolved: [MPMediaItem] = []
+        for track in tracks {
+            if let persistentID = track.mediaPersistentID,
+               let item = MediaLibraryBridge.mediaItem(for: persistentID) {
+                resolved.append(item)
+            } else if track.id.hasPrefix("mp-"),
+                      let persistentID = UInt64(track.id.dropFirst(3)),
+                      let item = MediaLibraryBridge.mediaItem(for: persistentID) {
+                resolved.append(item)
+            } else {
+                let query = MPMediaQuery.songs()
+                query.addFilterPredicate(MPMediaPropertyPredicate(value: track.title, forProperty: MPMediaItemPropertyTitle))
+                if let match = query.items?.first(where: { ($0.artist ?? "").localizedCaseInsensitiveContains(track.artistName) })
+                    ?? query.items?.first {
+                    resolved.append(match)
+                }
+            }
+        }
+        return resolved
+    }
+
     private func playQueuePrepared() async throws {
         do {
             try await player.prepareToPlay()
@@ -346,7 +545,8 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
     }
 
     private func ensureCanPlay() throws {
-        guard MusicAuthorization.currentStatus == .authorized else {
+        guard MusicAuthorization.currentStatus == .authorized
+            || MPMediaLibrary.authorizationStatus() == .authorized else {
             throw MusicServiceError.unauthorized
         }
     }
@@ -396,16 +596,36 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
         player.state.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                self?.syncFromPlayer()
+                guard let self, self.activeBackend == .musicKit else { return }
+                self.syncFromPlayer()
             }
             .store(in: &cancellables)
 
         player.queue.objectWillChange
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                self?.syncFromPlayer()
+                guard let self, self.activeBackend == .musicKit else { return }
+                self.syncFromPlayer()
             }
             .store(in: &cancellables)
+    }
+
+    private func observeMediaPlayer() {
+        mpPlayer.beginGeneratingPlaybackNotifications()
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [
+            .MPMusicPlayerControllerPlaybackStateDidChange,
+            .MPMusicPlayerControllerNowPlayingItemDidChange
+        ]
+        for name in names {
+            let token = center.addObserver(forName: name, object: mpPlayer, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard let self, self.activeBackend == .mediaPlayer else { return }
+                    self.syncFromPlayer()
+                }
+            }
+            mediaObservers.append(token)
+        }
     }
 
     private func observeAudioSessionEvents() {
@@ -413,14 +633,20 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
             guard let self else { return }
             switch event {
             case .interruptionBegan:
-                self.shouldResumeAfterInterruption = (self.player.state.playbackStatus == .playing)
+                self.shouldResumeAfterInterruption = self.isCurrentlyPlaying
                 self.snapshot.status = .interrupted
                 self.stopElapsedTicker()
                 self.onSnapshotDidChange?(self.snapshot)
             case .interruptionEnded(let shouldResume):
                 if shouldResume && self.shouldResumeAfterInterruption {
                     Task {
-                        try? await self.playQueuePrepared()
+                        if self.activeBackend == .mediaPlayer {
+                            try? await self.mpPlayer.prepareToPlay()
+                            self.mpPlayer.play()
+                            self.syncFromPlayer()
+                        } else {
+                            try? await self.playQueuePrepared()
+                        }
                     }
                 } else {
                     self.syncFromPlayer(notifyExternalObservers: true, forceNotify: true)
@@ -435,26 +661,51 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
     }
 
     private func syncFromPlayer(notifyExternalObservers: Bool = true, forceNotify: Bool = false) {
-        let mappedStatus = mapPlaybackStatus(player.state.playbackStatus)
-        let mappedRepeat = mapRepeatMode(player.state.repeatMode)
-        let currentTrack = mapQueueEntry(player.queue.currentEntry)
-        let duration = currentTrack?.duration ?? 0
-        let elapsed = max(0, min(player.playbackTime, duration > 0 ? duration : player.playbackTime))
-        let entries = Array(player.queue.entries)
-        let queueItems = entries.compactMap { mapQueueEntry($0) }
-        let currentIndex = entries.firstIndex(where: { $0.id == player.queue.currentEntry?.id })
+        let updated: PlaybackStateSnapshot
+        if activeBackend == .mediaPlayer {
+            let mappedStatus = mapMediaPlaybackState(mpPlayer.playbackState)
+            let currentTrack = mpPlayer.nowPlayingItem.map(MediaLibraryBridge.trackItem(from:))
+            let duration = currentTrack?.duration ?? 0
+            let rawTime = mpPlayer.currentPlaybackTime
+            let safeTime = (rawTime.isFinite && rawTime >= 0) ? rawTime : 0
+            let elapsed = max(0, min(safeTime, duration > 0 ? duration : safeTime))
+            let queueItems = mediaQueueItems.map(MediaLibraryBridge.trackItem(from:))
+            let activePersistentID = mpPlayer.nowPlayingItem?.persistentID
+            let currentIndex = mediaQueueItems.firstIndex(where: { $0.persistentID == activePersistentID })
 
-        let updated = PlaybackStateSnapshot(
-            currentTrack: currentTrack,
-            status: mappedStatus,
-            elapsedTime: elapsed,
-            duration: duration,
-            isShuffleEnabled: (player.state.shuffleMode ?? .off) != .off,
-            repeatMode: mappedRepeat,
-            queueCount: entries.count,
-            queueItems: queueItems,
-            currentQueueIndex: currentIndex
-        )
+            updated = PlaybackStateSnapshot(
+                currentTrack: currentTrack,
+                status: mappedStatus,
+                elapsedTime: elapsed,
+                duration: duration,
+                isShuffleEnabled: mpPlayer.shuffleMode != .off && mpPlayer.shuffleMode != .default,
+                repeatMode: mapMediaRepeatMode(mpPlayer.repeatMode),
+                queueCount: mediaQueueItems.count,
+                queueItems: queueItems,
+                currentQueueIndex: currentIndex
+            )
+        } else {
+            let mappedStatus = mapPlaybackStatus(player.state.playbackStatus)
+            let mappedRepeat = mapRepeatMode(player.state.repeatMode)
+            let currentTrack = mapQueueEntry(player.queue.currentEntry)
+            let duration = currentTrack?.duration ?? 0
+            let elapsed = max(0, min(player.playbackTime, duration > 0 ? duration : player.playbackTime))
+            let entries = Array(player.queue.entries)
+            let queueItems = entries.compactMap { mapQueueEntry($0) }
+            let currentIndex = entries.firstIndex(where: { $0.id == player.queue.currentEntry?.id })
+
+            updated = PlaybackStateSnapshot(
+                currentTrack: currentTrack,
+                status: mappedStatus,
+                elapsedTime: elapsed,
+                duration: duration,
+                isShuffleEnabled: (player.state.shuffleMode ?? .off) != .off,
+                repeatMode: mappedRepeat,
+                queueCount: entries.count,
+                queueItems: queueItems,
+                currentQueueIndex: currentIndex
+            )
+        }
 
         let metadataOrPlayStateChanged =
             updated.currentTrack?.id != snapshot.currentTrack?.id
@@ -462,7 +713,7 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
 
         snapshot = updated
 
-        if mappedStatus == .playing {
+        if updated.status == .playing {
             startElapsedTicker()
         } else {
             stopElapsedTicker()
@@ -479,13 +730,38 @@ final class MusicPlaybackService: PlaybackServicing, PlaybackIntentHandling {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled, let self else { break }
-                if self.player.state.playbackStatus == .playing {
-                    self.snapshot.elapsedTime = max(0, self.player.playbackTime)
+                if self.isCurrentlyPlaying {
+                    let time = (self.activeBackend == .mediaPlayer)
+                        ? self.mpPlayer.currentPlaybackTime
+                        : self.player.playbackTime
+                    if time.isFinite && time >= 0 {
+                        self.snapshot.elapsedTime = time
+                    }
                 } else {
                     break
                 }
             }
             self?.timeUpdateTask = nil
+        }
+    }
+
+    private func mapMediaPlaybackState(_ state: MPMusicPlaybackState) -> PlaybackStatus {
+        switch state {
+        case .stopped: return .stopped
+        case .playing: return .playing
+        case .paused: return .paused
+        case .interrupted: return .interrupted
+        case .seekingForward, .seekingBackward: return .seeking
+        @unknown default: return .paused
+        }
+    }
+
+    private func mapMediaRepeatMode(_ mode: MPMusicRepeatMode) -> PlaybackRepeatMode {
+        switch mode {
+        case .all: return .all
+        case .one: return .one
+        case .none, .default: return .off
+        @unknown default: return .off
         }
     }
 

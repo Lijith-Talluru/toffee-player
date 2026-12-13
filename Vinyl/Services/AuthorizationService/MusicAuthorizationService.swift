@@ -12,12 +12,12 @@ final class MusicAuthorizationService: AuthorizationServicing {
     private var subscriptionTask: Task<Void, Never>?
 
     init() {
-        syncAuthorizationStatus(MusicAuthorization.currentStatus)
+        syncCombinedAuthorizationStatus()
         startObservingSubscription()
     }
 
     func refreshStatus() async {
-        syncAuthorizationStatus(MusicAuthorization.currentStatus)
+        syncCombinedAuthorizationStatus()
         guard authorizationState == .authorized else {
             subscriptionCapabilities = .unknown
             return
@@ -26,8 +26,9 @@ final class MusicAuthorizationService: AuthorizationServicing {
     }
 
     func requestAuthorization() async -> MusicAuthorizationState {
-        let status = await MusicAuthorization.request()
-        syncAuthorizationStatus(status)
+        let mkStatus = await MusicAuthorization.request()
+        let mpStatus = await MediaLibraryBridge.requestAuthorization()
+        syncAuthorizationStatus(mkStatus, mediaLibraryFallback: mpStatus)
         if authorizationState == .authorized {
             await refreshSubscription()
         }
@@ -59,18 +60,28 @@ final class MusicAuthorizationService: AuthorizationServicing {
         }
     }
 
-    private func syncAuthorizationStatus(_ status: MusicAuthorization.Status) {
+    private func syncCombinedAuthorizationStatus() {
+        syncAuthorizationStatus(
+            MusicAuthorization.currentStatus,
+            mediaLibraryFallback: MediaLibraryBridge.currentAuthorizationState()
+        )
+    }
+
+    private func syncAuthorizationStatus(
+        _ status: MusicAuthorization.Status,
+        mediaLibraryFallback: MusicAuthorizationState
+    ) {
         switch status {
         case .notDetermined:
-            authorizationState = .notDetermined
+            authorizationState = mediaLibraryFallback == .authorized ? .authorized : .notDetermined
         case .authorized:
             authorizationState = .authorized
         case .denied:
-            authorizationState = .denied
+            authorizationState = mediaLibraryFallback == .authorized ? .authorized : .denied
         case .restricted:
-            authorizationState = .restricted
+            authorizationState = mediaLibraryFallback == .authorized ? .authorized : .restricted
         @unknown default:
-            authorizationState = .denied
+            authorizationState = mediaLibraryFallback == .authorized ? .authorized : .denied
         }
     }
 }

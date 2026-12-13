@@ -2,14 +2,18 @@ import MusicKit
 import SwiftUI
 import UIKit
 
-/// Renders MusicKit `Artwork`, custom `Data` cover art, or a quiet matte sleeve fallback.
+/// Renders MusicKit `Artwork`, custom `Data` cover art, `MPMediaItem` artwork by persistent ID,
+/// or a quiet matte paper sleeve fallback.
 struct ArtworkView: View {
     let artwork: Artwork?
     var imageData: Data? = nil
+    var mediaPersistentID: UInt64? = nil
     let title: String
     var size: CGFloat = 56
     var cornerRadius: CGFloat = ToffeeTheme.Radius.sm
     var showVinylPlaceholder: Bool = true
+
+    @State private var loadedMediaImage: UIImage?
 
     var body: some View {
         Group {
@@ -20,6 +24,10 @@ struct ArtworkView: View {
             } else if let artwork {
                 ArtworkImage(artwork, width: size, height: size)
                     .aspectRatio(contentMode: .fill)
+            } else if let loadedMediaImage {
+                Image(uiImage: loadedMediaImage)
+                    .resizable()
+                    .scaledToFill()
             } else {
                 placeholderView
             }
@@ -28,7 +36,15 @@ struct ArtworkView: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 0.6)
+                .strokeBorder(ToffeeTheme.Colors.hairline, lineWidth: 0.75)
+        }
+        .task(id: mediaPersistentID) {
+            guard artwork == nil, imageData == nil, let mediaPersistentID else {
+                loadedMediaImage = nil
+                return
+            }
+            let targetSize = CGSize(width: max(size * 2, 160), height: max(size * 2, 160))
+            loadedMediaImage = MediaLibraryBridge.artworkImage(forMediaItemID: mediaPersistentID, size: targetSize)
         }
     }
 
