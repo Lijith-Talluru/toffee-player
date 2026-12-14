@@ -15,6 +15,7 @@ final class WidgetSyncCoordinator {
     private var activeSyncTask: Task<Void, Never>?
     private var cachedTrackID: String?
     private var cachedArtworkFileName: String?
+    private var cachedArtworkData: Data?
 
     init(
         store: any NowPlayingSnapshotStoring = SharedNowPlayingStore.shared,
@@ -36,17 +37,22 @@ final class WidgetSyncCoordinator {
         guard let track = snapshot.currentTrack else {
             cachedTrackID = nil
             cachedArtworkFileName = nil
+            cachedArtworkData = nil
             try? store.save(.idle, artworkJPEGData: nil)
+            LocalLoopbackBridgeServer.shared.update(snapshot: .idle, artworkData: nil)
             return
         }
 
-        let existingArtworkFileName = (cachedTrackID == track.id) ? cachedArtworkFileName : nil
+        let isSameTrack = (cachedTrackID == track.id)
+        let existingArtworkFileName = isSameTrack ? cachedArtworkFileName : nil
+        let existingArtworkData = isSameTrack ? cachedArtworkData : nil
         let immediateSnapshot = makeWidgetSnapshot(
             from: snapshot,
             track: track,
             artworkFileName: existingArtworkFileName
         )
         try? store.save(immediateSnapshot, artworkJPEGData: nil)
+        LocalLoopbackBridgeServer.shared.update(snapshot: immediateSnapshot, artworkData: existingArtworkData)
     }
 
     private func makeWidgetSnapshot(
@@ -73,7 +79,9 @@ final class WidgetSyncCoordinator {
         guard let track = snapshot.currentTrack else {
             cachedTrackID = nil
             cachedArtworkFileName = nil
+            cachedArtworkData = nil
             try? store.save(.idle, artworkJPEGData: nil)
+            LocalLoopbackBridgeServer.shared.update(snapshot: .idle, artworkData: nil)
             reloadWidgets()
             await liveActivityCoordinator.endAllActivities()
             return
@@ -84,6 +92,7 @@ final class WidgetSyncCoordinator {
 
         if cachedTrackID == track.id, let existingFileName = cachedArtworkFileName {
             artworkFileName = existingFileName
+            artworkData = cachedArtworkData
         } else {
             let sanitizedID = sanitizeFileName(track.id)
             let candidateFileName = "art-\(sanitizedID).jpg"
@@ -92,9 +101,11 @@ final class WidgetSyncCoordinator {
                 artworkFileName = candidateFileName
                 cachedTrackID = track.id
                 cachedArtworkFileName = candidateFileName
+                cachedArtworkData = downloaded
             } else {
                 cachedTrackID = track.id
                 cachedArtworkFileName = nil
+                cachedArtworkData = nil
             }
         }
 
@@ -108,10 +119,12 @@ final class WidgetSyncCoordinator {
 
         do {
             try store.save(widgetSnapshot, artworkJPEGData: artworkData)
-            reloadWidgets()
         } catch {
             logger.error("Failed to save widget snapshot: \(error.localizedDescription)")
         }
+
+        LocalLoopbackBridgeServer.shared.update(snapshot: widgetSnapshot, artworkData: artworkData)
+        reloadWidgets()
 
         await liveActivityCoordinator.sync(snapshot: snapshot, artworkFileName: artworkFileName)
     }

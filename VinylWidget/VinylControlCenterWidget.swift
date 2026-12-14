@@ -31,6 +31,12 @@ private struct VinylPlaybackControlProvider: ControlValueProvider {
     var previewValue: Bool { false }
 
     func currentValue() async throws -> Bool {
-        SharedNowPlayingStore.shared.loadSnapshot().isPlaying
+        if AppGroupConfig.isAppGroupEnabled {
+            return SharedNowPlayingStore.shared.loadSnapshot().isPlaying
+        }
+        if let live = await LocalLoopbackBridgeClient.fetchSnapshot() {
+            return live.isPlaying
+        }
+        return false
     }
 }

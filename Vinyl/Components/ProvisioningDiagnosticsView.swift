@@ -30,7 +30,12 @@ struct ProvisioningDiagnosticsView: View {
                     row("Bundle ID", value: Bundle.main.bundleIdentifier ?? "Unknown")
                     row("Offline Library", value: "\(OfflineMusicLibrary.shared.fetchPlayableTracks().count) tracks")
                     row("App Groups Flag", value: AppGroupConfig.isAppGroupEnabled ? "Enabled" : "Disabled (Personal Team)")
-                    row("Widget Live Sync", value: appGroupContainerAvailable ? "Active (App Groups)" : "Needs Paid App Groups")
+                    row(
+                        "Widget Live Sync",
+                        value: appGroupContainerAvailable
+                            ? "Active (App Groups)"
+                            : "Loopback Bridge (127.0.0.1:\(LocalLoopbackBridgeServer.shared.activePort))"
+                    )
                 }
 
                 Section("MusicKit Status") {

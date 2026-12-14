@@ -35,8 +35,7 @@ struct VinylTimelineProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: ToffeeWidgetConfigurationIntent, in context: Context) async -> VinylTimelineEntry {
-        let snapshot = store.loadSnapshot()
-        let artwork = store.loadArtworkData(for: snapshot)
+        let (snapshot, artwork) = await loadSynchronizedState()
         return VinylTimelineEntry(
             date: .now,
             snapshot: snapshot,
@@ -47,27 +46,42 @@ struct VinylTimelineProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: ToffeeWidgetConfigurationIntent, in context: Context) async -> Timeline<VinylTimelineEntry> {
-        let snapshot = store.loadSnapshot()
-        let artwork = store.loadArtworkData(for: snapshot)
+        let (snapshot, artwork) = await loadSynchronizedState()
         let now = Date()
 
-        let stepSeconds: TimeInterval = 5
-        let entries: [VinylTimelineEntry] = (0..<24).map { step in
+        // When paused or idle, emit one static entry (.never) to conserve WidgetKit budget
+        // and never display fake advancing playback progress.
+        guard snapshot.isPlaying, snapshot.duration > 0 else {
+            let entry = VinylTimelineEntry(
+                date: now,
+                snapshot: snapshot,
+                artworkData: artwork,
+                theme: configuration.theme,
+                mascotFrameIndex: 0
+            )
+            return Timeline(entries: [entry], policy: .never)
+        }
+
+        let remaining = max(5, snapshot.duration - snapshot.elapsedTime)
+        let stepSeconds: TimeInterval = 15
+        let stepCount = min(8, max(1, Int(ceil(remaining / stepSeconds))))
+        let entries: [VinylTimelineEntry] = (0..<stepCount).map { step in
+            let delta = Double(step) * stepSeconds
             let frameSnapshot = WidgetPlaybackSnapshot(
                 trackID: snapshot.trackID,
                 title: snapshot.title,
                 artist: snapshot.artist,
                 albumTitle: snapshot.albumTitle,
-                isPlaying: snapshot.isPlaying,
+                isPlaying: true,
                 duration: snapshot.duration,
-                elapsedTime: snapshot.isPlaying && snapshot.duration > 0
-                    ? min(snapshot.duration, snapshot.elapsedTime + Double(step) * stepSeconds)
-                    : snapshot.elapsedTime,
+                elapsedTime: min(snapshot.duration, snapshot.elapsedTime + delta),
                 artworkFileName: snapshot.artworkFileName,
+                isShuffleEnabled: snapshot.isShuffleEnabled,
+                repeatModeRaw: snapshot.repeatModeRaw,
                 updatedAt: snapshot.updatedAt
             )
             return VinylTimelineEntry(
-                date: now.addingTimeInterval(Double(step) * stepSeconds),
+                date: now.addingTimeInterval(delta),
                 snapshot: frameSnapshot,
                 artworkData: artwork,
                 theme: configuration.theme,
@@ -75,6 +89,48 @@ struct VinylTimelineProvider: AppIntentTimelineProvider {
             )
         }
         return Timeline(entries: entries, policy: .atEnd)
+    }
+
+    private func loadSynchronizedState() async -> (WidgetPlaybackSnapshot, Data?) {
+        if AppGroupConfig.isAppGroupEnabled {
+            let snapshot = store.loadSnapshot()
+            let artwork = store.loadArtworkData(for: snapshot)
+            return (snapshot, artwork)
+        }
+
+        if let liveSnapshot = await LocalLoopbackBridgeClient.fetchSnapshot() {
+            var artwork: Data? = store.loadArtworkData(for: liveSnapshot)
+            if artwork == nil, liveSnapshot.artworkFileName != nil {
+                artwork = await LocalLoopbackBridgeClient.fetchArtwork()
+            }
+            try? store.save(liveSnapshot, artworkJPEGData: artwork)
+            return (liveSnapshot, artwork)
+        }
+
+        // Loopback unreachable (main app suspended/closed): return cached paused state
+        // without faking live playback or advancing progress.
+        let cached = store.loadSnapshot()
+        if cached.isEmpty {
+            return (.idle, nil)
+        }
+        let artwork = store.loadArtworkData(for: cached)
+        if cached.isPlaying {
+            let clamped = WidgetPlaybackSnapshot(
+                trackID: cached.trackID,
+                title: cached.title,
+                artist: cached.artist,
+                albumTitle: cached.albumTitle,
+                isPlaying: false,
+                duration: cached.duration,
+                elapsedTime: cached.elapsedTime,
+                artworkFileName: cached.artworkFileName,
+                isShuffleEnabled: cached.isShuffleEnabled,
+                repeatModeRaw: cached.repeatModeRaw,
+                updatedAt: cached.updatedAt
+            )
+            return (clamped, artwork)
+        }
+        return (cached, artwork)
     }
 }
 

@@ -28,6 +28,10 @@ final class AppDependencies {
         let playbackService = MusicPlaybackService()
         let widgetSync = WidgetSyncCoordinator()
 
+        if !AppGroupConfig.isAppGroupEnabled {
+            LocalLoopbackBridgeServer.shared.start()
+        }
+
         playbackService.onSnapshotDidChange = { [weak widgetSync] snapshot in
             widgetSync?.sync(snapshot: snapshot)
         }

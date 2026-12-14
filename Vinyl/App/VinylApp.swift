@@ -35,6 +35,9 @@ struct VinylApp: App {
                     case .background:
                         dependencies.playbackService.refreshFromSystemState(forceWidgetSync: true)
                     case .active:
+                        if !AppGroupConfig.isAppGroupEnabled {
+                            LocalLoopbackBridgeServer.shared.start()
+                        }
                         dependencies.playbackService.refreshFromSystemState(forceWidgetSync: false)
                     default:
                         break
@@ -47,6 +50,8 @@ struct VinylApp: App {
 
 final class ToffeeAppDelegate: NSObject, UIApplicationDelegate {
     func applicationWillTerminate(_ application: UIApplication) {
+        LocalLoopbackBridgeServer.shared.update(snapshot: .idle, artworkData: nil)
+        LocalLoopbackBridgeServer.shared.stop()
         let taskID = application.beginBackgroundTask(withName: "EndLiveActivities", expirationHandler: nil)
         let semaphore = DispatchSemaphore(value: 0)
         Task.detached {

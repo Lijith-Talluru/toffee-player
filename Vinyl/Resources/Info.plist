@@ -39,6 +39,11 @@
 	<true/>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Toffee Player accesses your Apple Music library to browse your songs, albums, artists, and playlists, and to play music.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
